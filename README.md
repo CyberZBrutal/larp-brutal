@@ -3,7 +3,7 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
 An experimental personal fork of **[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better)** v0.6.2, an Xbox Series (GDK) compatibility and translation runtime for Windows x64.
-It adds a few quality-of-life options from **[VODKA](https://github.com/skuza-oss/vodka)** (also a GPL-3.0 fork of `larp`): crowd and traffic density, the rain fix, a simple Ray Reconstruction switch, screen-effect toggles and Neural Rendering.
+It adds a few quality-of-life options from **[VODKA](https://github.com/skuza-oss/vodka)** (also a GPL-3.0 fork of `larp`): crowd and traffic density, the rain fix, a simple Ray Reconstruction switch and DLSS 5 Neural Rendering (experimental). See [CHANGES-larp-brutal.md](CHANGES-larp-brutal.md).
 
 Everything else, and the credit for it, belongs to the larp, larp-more-better and VODKA authors. This fork is not affiliated with any of them.
 Changes made here are listed in [CHANGES-larp-brutal.md](CHANGES-larp-brutal.md).

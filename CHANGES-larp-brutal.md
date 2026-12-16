@@ -10,3 +10,10 @@ Ported pieces name the VODKA commit they come from.
 - Rain Fix (`rain_fix` in F10 / settings.ini; `LARP_RAIN_FIX=1` for the default). From VODKA e8e1a6c and later fixes
   (`apps/larp/src/rain.rs` as of VODKA 2ee84de), originally #1652 by @kGierek, adapted from Enlil / KetcappDev's Larp Universal Rain Fix.
 - Simple Ray Reconstruction switch (`ray_reconstruction = on`, `LARP_RR=1`): DLSS (chosen or default) runs as the existing `dlss-rr` upscaler.
+- DLSS 5 Neural Rendering (`neural_rendering = on`, `neural_rendering_scale` 100%/75%/50%/25%, live in F10; experimental, off by default).
+  From VODKA 24c529a (`crates/larp-gpu/src/dlss/nr*`): originally VODKA #479 by bangforyourbuck-sudo with the design from somacoder (#272),
+  based on work by Git-Uzair and morphberry, HDR by Giuseppe Barchetta, resolution scaling by Jx275.
+  Runs on the finished picture at present, before frame generation, with the depth and motion vectors frame generation gathers.
+  Runtimes are not in this repository: RTX 50 needs NVIDIA's signed `nvngx_dlssnr.dll` in `bin\dlss\`;
+  RTX 20/30/40 need the hash-pinned openNR `nvngx_dlssnr.dll` (SHA-256 cdfa6c1e…) in `bin\dlss-nr-compat\` (the same files VODKA's launcher installs).
+  Measured on an RTX 4090 / i9-14900K at 4K, DLSS Performance + FG 2x: off 55.4 fps (1% low 49.5); model 50% 49.6 (45.5); model 100% 41.5 (20.7).
