@@ -2776,7 +2776,7 @@ Add-Choice 'dlss_preset' 'DLSS model preset' @(@('Default (M)', 'default'), @('K
 Add-RowChoice 'rr_mode' 'Default uses Balanced with DLSS Ray Reconstruction.'
 Add-Heading 'DLSS frame generation and Reflex'
 Add-MakerPick 'frame_generator' 'Frame generator' @(@('Default (DLSS / Streamline on NVIDIA, else FSR)', 'default'), @('DLSS / Streamline (NVIDIA)', 'dlss'), @('Skodar (NVIDIA, restart required)', 'skodar')) 'Not DLSS (another maker''s)' 'DLSS uses the backend selected below. Skodar uses its own Streamline swap chain, camera, and HUD-less frame when available. Install Streamline in Setup and restart after selecting Skodar.'
-Add-Choice 'streamline' 'NVIDIA Streamline FG' @(@('On: through Streamline (default)', 'on'), @('Off: through NGX', 'off')) 'on' 'Runs NVIDIA DLSS Frame Generation via bin\streamline (recommended for Epoch-3). Streamline gives an RTX 40 2x at most: started at 3x to 6x on an RTX 40, the game uses larp''s own NGX path (with the built-in MFG unlock) by itself.' | Out-Null
+Add-Choice 'streamline' 'NVIDIA Streamline FG' @(@('On: through Streamline (default)', 'on'), @('Off: through NGX', 'off')) 'on' 'Runs NVIDIA DLSS Frame Generation via bin\streamline (recommended for Epoch-3). Streamline gives an RTX 40 2x at most, so on an RTX 40 with the built-in MFG unlock the game uses larp''s own NGX path by itself (2x to 6x, changed in F10 while playing).' | Out-Null
 # Skodar replaces this row (it loads Streamline itself): greyed out while Skodar is the frame generator.
 function Update-StreamlineRow {
     if (-not $choices.Contains('streamline') -or -not $gameChoices.Contains('frame_generator')) { return }

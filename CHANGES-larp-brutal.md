@@ -3,6 +3,11 @@
 Base: larp-more-better v0.6.2 (source a712fff), commit 24c51bc in this repository.
 Ported pieces name the VODKA commit they come from.
 
+## brutal-0.1.3
+- Frame generation on an RTX 40 with the built-in MFG unlock always runs on larp's own NGX path (Streamline is not
+  loaded there), so 2x to 6x change from F10 while playing, as in VODKA. 0.1.2 picked that path only when started
+  at 3x or more; started at 2x it stayed on Streamline, which cannot go past 2x on these cards.
+
 ## brutal-0.1.2
 - Frame generation 3x to 6x on RTX 40: Streamline holds these cards to 2x whatever the built-in MFG unlocker
   patched (`numFramesToGenerateMax (1)`), so started at 3x or more on an RTX 40 with the built-in unlocker, frame
