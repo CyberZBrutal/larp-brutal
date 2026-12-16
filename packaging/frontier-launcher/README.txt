@@ -1,4 +1,4 @@
-larp-brutal brutal-0.1 (based on larp-more-better v0.6.2)
+larp-brutal brutal-0.1.1 (based on larp-more-better v0.6.2)
 https://github.com/CyberZBrutal/larp-brutal
 Windows x64 runtime for Xbox Series (GDK) titles
 ================================================
