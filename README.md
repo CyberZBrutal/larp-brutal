@@ -1,12 +1,18 @@
-# larp
+# larp-brutal
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 
-An open-source Xbox Series (GDK) compatibility and translation runtime for Windows x64, running user-supplied GDK titles natively on D3D12.
+An experimental personal fork of **[larp-more-better](https://git.gtahub.st/larp-more-better/larp-more-better)** v0.6.2, an Xbox Series (GDK) compatibility and translation runtime for Windows x64.
+It adds a few quality-of-life options from **[VODKA](https://github.com/skuza-oss/vodka)** (also a GPL-3.0 fork of `larp`): crowd and traffic density, the rain fix, a simple Ray Reconstruction switch, screen-effect toggles and Neural Rendering.
+
+Everything else, and the credit for it, belongs to the larp, larp-more-better and VODKA authors. This fork is not affiliated with any of them.
+Changes made here are listed in [CHANGES-larp-brutal.md](CHANGES-larp-brutal.md).
 
 **This repository contains no game files, proprietary executables, assets, or SDK binaries.** You must supply your own legally obtained GDK title directory. This project is not affiliated with or endorsed by any console manufacturer, title developer, or publisher.
 
 ---
+
+## Upstream README (larp-more-better)
 
 ## Documentation
 
