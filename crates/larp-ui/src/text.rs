@@ -8,6 +8,22 @@ const PAD: u32 = 1;
 pub static INTER_REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
 pub static INTER_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
 
+/// larp-brutal: the classic dialogs' faces, Windows' own (not shipped): Microsoft Sans Serif for text and
+/// Arial Bold for what is bold; Inter where Windows has not got them.
+fn system_face(file: &str) -> Option<&'static [u8]> {
+    let dir = std::env::var_os("WINDIR").map_or_else(|| std::path::PathBuf::from(r"C:\Windows"), std::path::PathBuf::from);
+    let bytes = std::fs::read(dir.join("Fonts").join(file)).ok()?;
+    Font::from_bytes(bytes.as_slice(), FontSettings::default()).ok()?;
+    Some(Box::leak(bytes.into_boxed_slice()))
+}
+
+fn faces() -> (&'static [u8], &'static [u8]) {
+    static FACES: std::sync::OnceLock<(&'static [u8], &'static [u8])> = std::sync::OnceLock::new();
+    *FACES.get_or_init(|| {
+        (system_face("micross.ttf").unwrap_or(INTER_REGULAR), system_face("arialbd.ttf").unwrap_or(INTER_SEMIBOLD))
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Weight {
     Regular,
@@ -160,10 +176,11 @@ impl TextSystem {
                     ..FontSettings::default()
                 },
             )
-            .expect("embedded Inter parses")
+            .expect("the faces parse")
         };
+        let (regular, bold) = faces();
         Self {
-            fonts: [load(INTER_REGULAR), load(INTER_SEMIBOLD)],
+            fonts: [load(regular), load(bold)],
             cache: HashMap::with_capacity(1024),
             atlas: GlyphAtlas::new(),
             overflowed: false,

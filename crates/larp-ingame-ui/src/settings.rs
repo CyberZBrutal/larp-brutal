@@ -424,7 +424,7 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         when: When::Now,
         control: Control::Toggle,
         options: OFF_ON,
-        default: 0,
+        default: 1,
         blurb: [
             "Turns off the sliding and fading animations in this menu.",
             "Changes apply straight away.",

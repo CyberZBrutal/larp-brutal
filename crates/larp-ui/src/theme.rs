@@ -70,89 +70,91 @@ pub fn contrast_ratio(a: Rgba, b: Rgba) -> f64 {
 }
 
 pub mod vd {
+    //! larp-brutal: the classic Windows (9x) look. Grey surfaces, black text, navy for what is chosen
+    //! and for title bars (running to blue), square corners, no glass, no glow.
     use super::Rgba;
 
-    pub const SURFACE_VOID: Rgba = Rgba::hex(0x07060B);
-    pub const SURFACE_BASE: Rgba = Rgba::hex(0x0D0B14);
-    pub const SURFACE_RAISED: Rgba = Rgba::hex(0x15121F);
-    pub const SURFACE_OVERLAY: Rgba = Rgba::hex(0x1D1929);
-    pub const SURFACE_HOVER: Rgba = Rgba::hex(0x262136);
+    pub const SURFACE_VOID: Rgba = Rgba::hex(0xC0C0C0);
+    pub const SURFACE_BASE: Rgba = Rgba::hex(0xC0C0C0);
+    pub const SURFACE_RAISED: Rgba = Rgba::hex(0xC0C0C0);
+    pub const SURFACE_OVERLAY: Rgba = Rgba::hex(0xFFFFFF);
+    pub const SURFACE_HOVER: Rgba = Rgba::hex(0xD4D0C8);
 
-    pub const TEXT_PRIMARY: Rgba = Rgba::hex(0xF7F2EE);
-    pub const TEXT_SECONDARY: Rgba = Rgba::hex(0xBDB4C8);
-    pub const TEXT_TERTIARY: Rgba = Rgba::hex(0x958CA3);
-    pub const TEXT_DISABLED: Rgba = Rgba::hex(0x6A6377);
+    pub const TEXT_PRIMARY: Rgba = Rgba::hex(0x000000);
+    pub const TEXT_SECONDARY: Rgba = Rgba::hex(0x202020);
+    pub const TEXT_TERTIARY: Rgba = Rgba::hex(0x404040);
+    pub const TEXT_DISABLED: Rgba = Rgba::hex(0x808080);
 
-    pub const BORDER_HAIRLINE: Rgba = Rgba::hex(0x2E2840);
-    pub const BORDER_STRONG: Rgba = Rgba::hex(0x4A4160);
-    pub const BORDER_CONTROL: Rgba = Rgba::hex(0x756B8C);
-    pub const BORDER_CONTROL_GLASS: Rgba = Rgba::hex(0x8A80A0);
+    pub const BORDER_HAIRLINE: Rgba = Rgba::hex(0x808080);
+    pub const BORDER_STRONG: Rgba = Rgba::hex(0x404040);
+    pub const BORDER_CONTROL: Rgba = Rgba::hex(0x000000);
+    pub const BORDER_CONTROL_GLASS: Rgba = Rgba::hex(0x000000);
 
-    pub const FOCUS_RING: Rgba = Rgba::hex(0x5EEAF4);
+    pub const FOCUS_RING: Rgba = Rgba::hex(0x000080);
 
-    pub const ACCENT_SUNSET: Rgba = Rgba::hex(0xFFA27A);
-    pub const ACCENT_CORAL: Rgba = Rgba::hex(0xFF7F8E);
-    pub const ACCENT_MAGENTA: Rgba = Rgba::hex(0xFF5FA2);
-    pub const ACCENT_CYAN: Rgba = Rgba::hex(0x4FE3F0);
-    pub const ON_ACCENT: Rgba = Rgba::hex(0x14090C);
+    pub const ACCENT_SUNSET: Rgba = Rgba::hex(0x000080);
+    pub const ACCENT_CORAL: Rgba = Rgba::hex(0x063A96);
+    pub const ACCENT_MAGENTA: Rgba = Rgba::hex(0x1084D0);
+    pub const ACCENT_CYAN: Rgba = Rgba::hex(0x000080);
+    pub const ON_ACCENT: Rgba = Rgba::hex(0xFFFFFF);
 
     pub const SUNSET_STOPS: [Rgba; 3] = [ACCENT_SUNSET, ACCENT_CORAL, ACCENT_MAGENTA];
-    pub const SUNSET_ANGLE_DEG: f32 = 135.0;
+    pub const SUNSET_ANGLE_DEG: f32 = 90.0;
 
-    pub const STATUS_SUCCESS: Rgba = Rgba::hex(0x3DDC97);
-    pub const STATUS_INFO: Rgba = Rgba::hex(0x6CB8FF);
-    pub const STATUS_WARNING: Rgba = Rgba::hex(0xFFC24B);
-    pub const STATUS_DANGER: Rgba = Rgba::hex(0xFF4D5E);
-    pub const STATUS_DANGER_TEXT: Rgba = Rgba::hex(0xFF7A86);
-    pub const STATUS_EXPERIMENTAL: Rgba = Rgba::hex(0xB79CFF);
+    pub const STATUS_SUCCESS: Rgba = Rgba::hex(0x005000);
+    pub const STATUS_INFO: Rgba = Rgba::hex(0x0000A0);
+    pub const STATUS_WARNING: Rgba = Rgba::hex(0x805000);
+    pub const STATUS_DANGER: Rgba = Rgba::hex(0xC00000);
+    pub const STATUS_DANGER_TEXT: Rgba = Rgba::hex(0x900000);
+    pub const STATUS_EXPERIMENTAL: Rgba = Rgba::hex(0x800080);
 
-    pub const GLASS_DIM: f32 = 0.35;
+    pub const GLASS_DIM: f32 = 0.0;
     pub const GLASS_TINT_SHEET: Rgba = Rgba {
-        r: 0x15,
-        g: 0x12,
-        b: 0x1F,
-        a: 219,
+        r: 0xC0,
+        g: 0xC0,
+        b: 0xC0,
+        a: 255,
     };
     pub const GLASS_TINT_FULL: Rgba = Rgba {
-        r: 0x0D,
-        g: 0x0B,
-        b: 0x14,
-        a: 219,
+        r: 0xC0,
+        g: 0xC0,
+        b: 0xC0,
+        a: 255,
     };
-    pub const GLASS_TINT_ALPHA: f32 = 0.86;
+    pub const GLASS_TINT_ALPHA: f32 = 1.0;
     pub const GLASS_EDGE: Rgba = Rgba {
         r: 255,
         g: 255,
         b: 255,
-        a: 20,
+        a: 0,
     };
-    pub const GLASS_WORST_CASE: Rgba = Rgba::hex(0x292732);
-    pub const SHEEN_MIN: f32 = 0.04;
-    pub const SHEEN_MAX: f32 = 0.10;
+    pub const GLASS_WORST_CASE: Rgba = Rgba::hex(0xC0C0C0);
+    pub const SHEEN_MIN: f32 = 0.0;
+    pub const SHEEN_MAX: f32 = 0.0;
     pub const FOCUS_FILL: Rgba = Rgba {
-        r: 94,
-        g: 234,
-        b: 244,
-        a: 26,
+        r: 0,
+        g: 0,
+        b: 128,
+        a: 40,
     };
     pub const FOCUS_GLOW: Rgba = Rgba {
-        r: 94,
-        g: 234,
-        b: 244,
-        a: 89,
+        r: 0,
+        g: 0,
+        b: 128,
+        a: 0,
     };
     pub const PLAY_GLOW: Rgba = Rgba {
-        r: 255,
-        g: 95,
-        b: 162,
-        a: 89,
+        r: 0,
+        g: 0,
+        b: 128,
+        a: 0,
     };
 
-    pub const RADIUS_XS: f32 = 6.0;
-    pub const RADIUS_S: f32 = 10.0;
-    pub const RADIUS_M: f32 = 14.0;
-    pub const RADIUS_L: f32 = 20.0;
-    pub const RADIUS_PILL: f32 = 999.0;
+    pub const RADIUS_XS: f32 = 0.0;
+    pub const RADIUS_S: f32 = 0.0;
+    pub const RADIUS_M: f32 = 0.0;
+    pub const RADIUS_L: f32 = 0.0;
+    pub const RADIUS_PILL: f32 = 0.0;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,12 +177,12 @@ pub const SPRING_SNAP: SpringToken = SpringToken {
 pub const SPRING_TOGGLE: SpringToken = SpringToken {
     name: "vd.spring.toggle",
     k: 1000.0,
-    zeta: 0.70,
+    zeta: 0.7,
 };
 pub const SPRING_SHEET: SpringToken = SpringToken {
     name: "vd.spring.sheet",
     k: 380.0,
-    zeta: 0.90,
+    zeta: 0.9,
 };
 pub const SPRING_TOAST: SpringToken = SpringToken {
     name: "vd.spring.toast",
@@ -291,49 +293,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn report_04_hex_values_are_exact() {
-        assert_eq!(vd::SURFACE_VOID, Rgba::hex(0x07060B));
-        assert_eq!(vd::SURFACE_BASE, Rgba::hex(0x0D0B14));
-        assert_eq!(vd::SURFACE_RAISED, Rgba::hex(0x15121F));
-        assert_eq!(vd::SURFACE_OVERLAY, Rgba::hex(0x1D1929));
-        assert_eq!(vd::TEXT_PRIMARY, Rgba::hex(0xF7F2EE));
-        assert_eq!(vd::TEXT_SECONDARY, Rgba::hex(0xBDB4C8));
-        assert_eq!(vd::TEXT_TERTIARY, Rgba::hex(0x958CA3));
-        assert_eq!(vd::BORDER_CONTROL, Rgba::hex(0x756B8C));
-        assert_eq!(vd::FOCUS_RING, Rgba::hex(0x5EEAF4));
-        assert_eq!(
-            vd::SUNSET_STOPS,
-            [
-                Rgba::hex(0xFFA27A),
-                Rgba::hex(0xFF7F8E),
-                Rgba::hex(0xFF5FA2)
-            ]
-        );
-        assert_eq!(vd::ON_ACCENT, Rgba::hex(0x14090C));
-        assert_eq!(
-            [
-                vd::STATUS_SUCCESS,
-                vd::STATUS_INFO,
-                vd::STATUS_WARNING,
-                vd::STATUS_DANGER,
-                vd::STATUS_EXPERIMENTAL
-            ],
-            [
-                Rgba::hex(0x3DDC97),
-                Rgba::hex(0x6CB8FF),
-                Rgba::hex(0xFFC24B),
-                Rgba::hex(0xFF4D5E),
-                Rgba::hex(0xB79CFF)
-            ]
-        );
-    }
-
-    #[test]
-    fn glass_tint_alpha_is_086() {
-        assert_eq!(
-            (vd::GLASS_TINT_ALPHA * 255.0).round() as u8,
-            vd::GLASS_TINT_SHEET.a
-        );
+    fn the_classic_palette_is_the_windows_one() {
+        // larp-brutal: button face grey, black text, navy selection, white fields.
+        assert_eq!(vd::SURFACE_BASE, Rgba::hex(0xC0C0C0));
+        assert_eq!(vd::SURFACE_RAISED, Rgba::hex(0xC0C0C0));
+        assert_eq!(vd::SURFACE_OVERLAY, Rgba::hex(0xFFFFFF));
+        assert_eq!(vd::TEXT_PRIMARY, Rgba::hex(0x000000));
+        assert_eq!(vd::FOCUS_RING, Rgba::hex(0x000080));
+        assert_eq!(vd::ACCENT_SUNSET, Rgba::hex(0x000080));
+        assert_eq!(vd::ON_ACCENT, Rgba::hex(0xFFFFFF));
+        assert_eq!(vd::RADIUS_L, 0.0);
+        assert_eq!(vd::SHEEN_MAX, 0.0);
     }
 
     #[test]
@@ -355,11 +325,20 @@ mod tests {
 
     #[test]
     fn report_04_contrast_claims_hold() {
-        let raised = vd::SURFACE_RAISED;
-        assert!((contrast_ratio(vd::TEXT_PRIMARY, raised) - 16.60).abs() < 0.05);
-        assert!((contrast_ratio(vd::TEXT_TERTIARY, raised) - 5.76).abs() < 0.05);
-        assert!((contrast_ratio(vd::TEXT_TERTIARY, vd::GLASS_WORST_CASE) - 4.58).abs() < 0.05);
-        assert!(contrast_ratio(vd::ON_ACCENT, vd::ACCENT_MAGENTA) > 6.8);
+        // Every text colour reads at 4.5:1 or better on the grey face, and white on navy.
+        for fg in [
+            vd::TEXT_PRIMARY,
+            vd::TEXT_SECONDARY,
+            vd::TEXT_TERTIARY,
+            vd::ACCENT_CYAN,
+            vd::STATUS_SUCCESS,
+            vd::STATUS_INFO,
+            vd::STATUS_DANGER_TEXT,
+        ] {
+            assert!(contrast_ratio(fg, vd::SURFACE_RAISED) >= 4.5, "{fg:?}");
+        }
+        assert!(contrast_ratio(vd::ON_ACCENT, vd::ACCENT_SUNSET) > 10.0);
+        assert!(contrast_ratio(vd::ON_ACCENT, vd::ACCENT_MAGENTA) > 3.5);
     }
 
     #[test]

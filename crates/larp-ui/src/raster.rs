@@ -367,7 +367,8 @@ mod tests {
             max - min <= 3,
             "checkerboard must be blurred and clamped under glass: {min}..{max}"
         );
-        assert!(max <= 0x30);
+        // An opaque grey face (larp-brutal's classic tint), nothing of the checkerboard through it.
+        assert!(min.abs_diff(0xC0) <= 2, "{min}");
     }
 
     #[test]

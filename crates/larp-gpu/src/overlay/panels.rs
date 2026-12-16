@@ -25,9 +25,11 @@ static OPACITY: AtomicU8 = AtomicU8::new(u8::MAX);
 /// The background's colour, an index into [`COLOURS`] (`u8::MAX` unread).
 static COLOUR: AtomicU8 = AtomicU8::new(u8::MAX);
 
-/// The background's colours by their keys in the menu's file, black first (the default); each at
+/// The background's colours by their keys in the menu's file, the classic grey first (the default); each at
 /// its corners (top left, top right, bottom left, bottom right): a little lighter at the top right.
-pub const COLOURS: [(&str, [[f32; 3]; 4]); 10] = [
+pub const COLOURS: [(&str, [[f32; 3]; 4]); 11] = [
+    // larp-brutal's default: the classic Windows grey, solid, black text (`classic`).
+    ("classic", [[192.0, 192.0, 192.0], [192.0, 192.0, 192.0], [192.0, 192.0, 192.0], [192.0, 192.0, 192.0]]),
     ("black", [[0.0, 0.0, 0.0], [22.0, 22.0, 26.0], [0.0, 0.0, 0.0], [8.0, 8.0, 10.0]]),
     ("plum", [[90.0, 46.0, 99.0], [146.0, 77.0, 138.0], [69.0, 36.0, 86.0], [91.0, 37.0, 101.0]]),
     ("graphite", [[38.0, 40.0, 44.0], [62.0, 65.0, 70.0], [30.0, 32.0, 35.0], [44.0, 46.0, 50.0]]),
@@ -39,6 +41,11 @@ pub const COLOURS: [(&str, [[f32; 3]; 4]); 10] = [
     ("brown", [[64.0, 40.0, 22.0], [104.0, 70.0, 42.0], [50.0, 30.0, 16.0], [72.0, 46.0, 26.0]]),
     ("midnight", [[10.0, 12.0, 30.0], [26.0, 30.0, 64.0], [6.0, 8.0, 22.0], [14.0, 16.0, 38.0]]),
 ];
+
+/// Whether the panels are in the classic grey (solid, black text, a raised edge).
+pub fn classic() -> bool {
+    background()[0] == COLOURS[0].1[0]
+}
 
 /// The background's colour at its corners.
 pub fn background() -> [[f32; 3]; 4] {

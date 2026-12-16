@@ -19,20 +19,23 @@ pub(super) fn scale(height: u32) -> f32 {
 #[inline(never)]
 pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     let k = scale(height) * panels::scale();
+    // On the classic grey: black figures, dark grey labels, navy for the rate shown.
+    let (white, label, cyan): ([u8; 3], [u8; 3], [u8; 3]) =
+        if panels::classic() { ([0, 0, 0], [64, 64, 64], [0, 0, 128]) } else { (O_WHITE, O_LABEL, O_CYAN) };
     let mut parts: Vec<(String, i32, [u8; 3])> = vec![
-        (format!("{:.0}", s.fps), 600, O_WHITE),
-        ("FPS".into(), 400, O_LABEL),
+        (format!("{:.0}", s.fps), 600, white),
+        ("FPS".into(), 400, label),
     ];
     if s.generation.0 > 1 {
-        parts.push(("FG".into(), 400, O_LABEL));
-        parts.push((format!("{:.0}", s.screen_fps), 600, O_CYAN));
+        parts.push(("FG".into(), 400, label));
+        parts.push((format!("{:.0}", s.screen_fps), 600, cyan));
     }
     if panels::shows(Part::SmallDetail) {
-        parts.push((format!("{:.1}", s.frame_ms), 600, O_WHITE));
-        parts.push(("ms".into(), 400, O_LABEL));
+        parts.push((format!("{:.1}", s.frame_ms), 600, white));
+        parts.push(("ms".into(), 400, label));
         if s.counted {
-            parts.push(("1%".into(), 400, O_LABEL));
-            parts.push((format!("{:.0}", s.low1_fps), 600, O_WHITE));
+            parts.push(("1%".into(), 400, label));
+            parts.push((format!("{:.0}", s.low1_fps), 600, white));
         }
     }
     let size = 18.0;

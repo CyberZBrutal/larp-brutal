@@ -502,7 +502,8 @@ mod tests {
         );
         assert!(relative_luminance(col) <= p.lum_max + 1e-6);
         let tertiary = vd::TEXT_TERTIARY.relative_luminance() as f32;
-        assert!((tertiary + 0.05) / (relative_luminance(col) + 0.05) >= 4.5);
+        let back = relative_luminance(col);
+        assert!((tertiary.max(back) + 0.05) / (tertiary.min(back) + 0.05) >= 4.5);
     }
 
     #[test]
@@ -530,12 +531,12 @@ mod tests {
     fn top_rim_highlight_stays_between_four_and_ten_percent_white() {
         let params = UiParams::default();
         let edge = vd::GLASS_EDGE.a as f32 / 255.0;
+        // larp-brutal's classic look has no rim highlight at all: the tokens hold it at nothing.
         for sheen in [0.0f32, 0.06, 0.08, 0.5, 1.0] {
             for top in [0.0f32, 0.5, 1.0] {
                 let a = rim_alpha(edge, sheen, top, &params);
-                assert!((0.04..=0.10).contains(&a), "sheen {sheen} top {top} -> {a}");
+                assert!((vd::SHEEN_MIN..=vd::SHEEN_MAX).contains(&a), "sheen {sheen} top {top} -> {a}");
             }
         }
-        assert!(rim_alpha(edge, 0.08, 1.0, &params) > rim_alpha(edge, 0.08, 0.0, &params));
     }
 }

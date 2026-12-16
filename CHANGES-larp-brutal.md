@@ -3,7 +3,23 @@
 Base: larp-more-better v0.6.2 (source a712fff), commit 24c51bc in this repository.
 Ported pieces name the VODKA commit they come from.
 
-## Unreleased
+## brutal-0.1.1
+- Look: the classic Windows (9x) look across larp-brutal, plain and square, nothing animated.
+  - Launcher: grey dialog faces, Microsoft Sans Serif, sunken white fields, raised buttons, a navy selected tab,
+    etched group frames round each section, the system title bar (no visual styles, no dark theme).
+  - Shader build screen: one classic dialog (navy title bar, the count, a block progress bar, the percentage) in
+    place of the slides; no pictures, no rotation.
+  - In-game quick panel (F10): a solid grey window with a raised edge and a navy title bar, square controls,
+    black text, a white sunken help box; the HUD (F9) and toasts the same. Windows' own Microsoft Sans Serif and
+    Arial Bold where Windows has them (Inter otherwise). "Reduce Motion" is on by default, so the panel does not
+    slide or ease.
+  - Classic full menu and performance panels: grey with a raised 3-D edge, a navy-to-blue title band, etched
+    rules, dark text. Panel colour "classic" (the new default) also gives the small FPS panel a grey bevelled face.
+- F3 toasts say what happened: "DLSS 5: ON", "DLSS 5: OFF", or why it did not start (files not installed:
+  Launcher > Setup > Download DLSS 5; needs the DLSS upscaler; unavailable, F10 shows why). The in-menu status
+  for missing or bad DLSS 5 files points to the same launcher button (it named VODKA's "Get Runtimes").
+
+## brutal-0.1
 - README: fork notice and credits.
 - Crowd and traffic density (`crowd_density`, `traffic_density`, 0% to 150%, live in F10; `LARP_CROWD_DENSITY`, `LARP_TRAFFIC_DENSITY`).
   From VODKA 225e47f (larpcity #2563): detours of the title's five population density getters (build 1.0.2.1).

@@ -22,7 +22,7 @@ pub const HUD_EXPANDED_H: f32 = 340.0;
 pub const SPARK_MS_RANGE: f32 = 25.0;
 pub const VRAM_AMBER: f32 = 0.85;
 pub const VRAM_CORAL: f32 = 0.93;
-pub const BADGE_LABEL: &str = "Dusk Settings";
+pub const BADGE_LABEL: &str = "larp-brutal";
 pub const MENU_KEYS: &str = "F10";
 pub const MENU_KEYS_WITH_CHORD: &str = "F10 / Start+Select";
 const PAD: f32 = 40.0;
@@ -44,7 +44,7 @@ const PILL_PLATE: f32 = 0.9;
 const PILL_TINT: f32 = 0.063;
 pub const BOX_FRACTION: f32 = 0.30;
 pub const BOX_MARGIN: f32 = 24.0;
-pub const OBSIDIAN: Rgba = vd::SURFACE_VOID.with_alpha(224);
+pub const OBSIDIAN: Rgba = vd::SURFACE_VOID.with_alpha(255);
 
 pub fn box_width(full_w: f32) -> f32 {
     (full_w * BOX_FRACTION)
@@ -228,10 +228,41 @@ pub fn overlay(p: &mut Painter, v: &View) {
     p.set_opacity(1.0);
 }
 
-fn sheen_line(p: &mut Painter, r: Rect, strength: f32) {
-    let edge = faded(WHITE, 0.0);
-    let mid = faded(WHITE, strength);
-    p.gradient(Rect::new(r.x, r.y, r.w, 1.0), [edge, mid, edge], 90.0, 0.0);
+/// (No sheen in larp-brutal's classic look: the edges are [`raised`].)
+fn sheen_line(_p: &mut Painter, _r: Rect, _strength: f32) {}
+
+/// larp-brutal: the classic raised 3-D edge round `r`: light on the top and left, dark on the bottom
+/// and right, two lines each (a window, a button).
+fn raised(p: &mut Painter, r: Rect) {
+    bevel(p, r, [Rgba::hex(0xDFDFDF), Rgba::hex(0xFFFFFF), Rgba::hex(0x808080), Rgba::hex(0x000000)]);
+}
+
+/// The classic sunken edge round `r` (a field, a well): dark on the top and left, light on the bottom
+/// and right.
+fn sunken(p: &mut Painter, r: Rect) {
+    bevel(p, r, [Rgba::hex(0x808080), Rgba::hex(0x000000), Rgba::hex(0xDFDFDF), Rgba::hex(0xFFFFFF)]);
+}
+
+/// Two lines along each side of `r`: `[outer top-left, inner top-left, inner bottom-right, outer bottom-right]`.
+fn bevel(p: &mut Painter, r: Rect, [ol, il, ib, ob]: [Rgba; 4]) {
+    if r.w < 4.0 || r.h < 4.0 {
+        return;
+    }
+    p.rect(Rect::new(r.x, r.y, r.w, 1.0), ol, 0.0);
+    p.rect(Rect::new(r.x, r.y, 1.0, r.h), ol, 0.0);
+    p.rect(Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, 1.0), il, 0.0);
+    p.rect(Rect::new(r.x + 1.0, r.y + 1.0, 1.0, r.h - 2.0), il, 0.0);
+    p.rect(Rect::new(r.x + 1.0, r.bottom() - 2.0, r.w - 2.0, 1.0), ib, 0.0);
+    p.rect(Rect::new(r.right() - 2.0, r.y + 1.0, 1.0, r.h - 2.0), ib, 0.0);
+    p.rect(Rect::new(r.x, r.bottom() - 1.0, r.w, 1.0), ob, 0.0);
+    p.rect(Rect::new(r.right() - 1.0, r.y, 1.0, r.h), ob, 0.0);
+}
+
+/// A classic window's title bar across the top of `r`: navy running to blue.
+fn title_bar(p: &mut Painter, r: Rect) -> Rect {
+    let bar = Rect::new(r.x + 4.0, r.y + 4.0, r.w - 8.0, 28.0);
+    p.gradient(bar, vd::SUNSET_STOPS, vd::SUNSET_ANGLE_DEG, 0.0);
+    bar
 }
 
 fn sheet(p: &mut Painter, v: &View) {
@@ -253,15 +284,10 @@ fn sheet(p: &mut Painter, v: &View) {
     } else {
         (level * 2.5).min(1.0)
     });
-    let radius = vd::RADIUS_L * 1.4;
-    p.glass(sheet, OBSIDIAN, [radius; 4], 0.08);
-    p.border(sheet, vd::BORDER_HAIRLINE, 1.0, radius, None);
-    p.gradient(
-        Rect::new(sheet.x, sheet.y + radius, 1.0, sheet.h * 0.6),
-        [faded(WHITE, 0.30), faded(WHITE, 0.10), faded(WHITE, 0.0)],
-        180.0,
-        0.0,
-    );
+    // A classic window: solid grey, a raised edge, a navy title bar.
+    p.glass(sheet, OBSIDIAN, [0.0; 4], 0.0);
+    raised(p, sheet);
+    title_bar(p, sheet);
     p.hit(node::SHEET, Part::Row, sheet);
     p.push_clip(sheet);
 
@@ -338,8 +364,8 @@ fn footer_button(p: &mut Painter, v: &View, r: Rect, slot: usize, label: &str, n
     if v.sheet_open && v.focus_visible && v.focus == slot {
         focus_frame(p, r);
     } else {
-        p.rect(r, faded(vd::SURFACE_BASE, 0.85), vd::RADIUS_PILL);
-        p.border(r, vd::BORDER_STRONG, 1.0, vd::RADIUS_PILL, None);
+        p.rect(r, vd::SURFACE_BASE, 0.0);
+        raised(p, r);
     }
     p.text_center(label, r.x + r.w * 0.5, r.y + r.h * 0.5 + 5.0, FOOTER_TYPE, vd::TEXT_PRIMARY);
     p.hit(node, Part::Button, r);
@@ -354,11 +380,11 @@ pub fn row_scroll(focus_y: f32, rows: usize, view_h: f32) -> f32 {
 
 fn header(p: &mut Painter, v: &View, x: f32, right: f32) {
     p.text(
-        "DUSK SETTINGS",
-        x,
-        54.0,
-        ty::OVERLINE,
-        vd::ACCENT_CYAN,
+        "larp-brutal - Settings (F10)",
+        x - 8.0,
+        BOX_MARGIN + 23.0,
+        ty::LABEL,
+        vd::ON_ACCENT,
         false,
     );
     p.text("Graphics", x, 88.0, ty::TITLE_L, vd::TEXT_PRIMARY, false);
@@ -453,8 +479,8 @@ fn rate_badge(p: &mut Painter, v: &View, right: f32, baseline: f32) -> f32 {
 }
 
 fn blurb_card(p: &mut Painter, id: SettingId, r: Rect) {
-    p.rect(r, faded(vd::SURFACE_BASE, 0.85), vd::RADIUS_M);
-    p.border(r, vd::BORDER_HAIRLINE, 1.0, vd::RADIUS_M, None);
+    p.rect(r, WHITE, 0.0);
+    sunken(p, r);
     p.push_clip(r);
     let spec = id.spec();
     let x = r.x + 16.0;
@@ -1122,7 +1148,8 @@ fn hud(p: &mut Painter, v: &View) {
     let r = lerp_rect(compact, expanded, morph);
     let radius = lerp(HUD_COMPACT_H * 0.5, vd::RADIUS_L, morph);
     p.set_opacity(vis);
-    p.glass(r, vd::GLASS_TINT_FULL, [radius; 4], vd::SHEEN_MAX);
+    p.glass(r, vd::GLASS_TINT_FULL, [0.0; 4], 0.0);
+    raised(p, r);
     sheen_line(
         p,
         Rect::new(r.x + radius, r.y, (r.w - radius * 2.0).max(0.0), 1.0),
@@ -1406,7 +1433,8 @@ fn toast_rect(lane: ToastLane, w: f32, level: f32, motion: f32) -> Rect {
 
 fn toast_shell(p: &mut Painter, r: Rect, level: f32) {
     p.set_opacity(level.clamp(0.0, 1.0));
-    p.glass(r, vd::GLASS_TINT_FULL, [r.h * 0.5; 4], vd::SHEEN_MAX);
+    p.glass(r, vd::GLASS_TINT_FULL, [0.0; 4], 0.0);
+    raised(p, r);
     sheen_line(p, Rect::new(r.x + r.h * 0.5, r.y, r.w - r.h, 1.0), 0.40);
 }
 
@@ -1438,9 +1466,13 @@ fn hint_toast(p: &mut Painter, v: &View, lane: ToastLane) {
 fn notice_toast(p: &mut Painter, v: &View, lane: ToastLane) {
     let msg: Line<96> = match (v.notice_kind, v.fixed.get(0), v.fixed.len()) {
         (ToastKind::Undone, _, _) => Line::format(format_args!("Auto-Fix undone")),
-        (ToastKind::NeuralRendering(on), _, _) => {
-            Line::format(format_args!("DLSS 5 Neural Rendering {}", if on { "on" } else { "off" }))
-        }
+        (ToastKind::NeuralRendering(code), _, _) => Line::format(format_args!("{}", match code {
+            0 => "DLSS 5: OFF",
+            1 => "DLSS 5: ON",
+            2 => "DLSS 5 not installed: Launcher > Setup > Download DLSS 5",
+            3 => "DLSS 5 unavailable: F10 shows why",
+            _ => "DLSS 5 waits for the DLSS upscaler (F10 > Upscaler)",
+        })),
         (ToastKind::BundleCapturing, _, _) => Line::format(format_args!("Capturing bug bundle...")),
         (ToastKind::Bundle(n), _, _) if n.is_saved() && n.in_default_folder() => {
             Line::format(format_args!("Saved {}/{}", bundle::FOLDER, n.name()))
@@ -1477,6 +1509,7 @@ fn notice_toast(p: &mut Painter, v: &View, lane: ToastLane) {
         v.notice_kind,
         ToastKind::ApplyFailed(_) | ToastKind::SaveFailed(_)
     ) || matches!(v.notice_kind, ToastKind::Bundle(n) if !n.is_saved())
+        || matches!(v.notice_kind, ToastKind::NeuralRendering(2..))
     {
         octagon(p, r.x + 17.0, cy, 16.0);
     } else {
@@ -1628,8 +1661,9 @@ mod tests {
     }
 
     #[test]
-    fn the_box_is_obsidian_glass_at_088_and_its_text_reads_over_a_white_scene() {
-        assert_eq!(OBSIDIAN.a, (0.88f32 * 255.0).round() as u8);
+    fn the_box_is_solid_grey_and_its_text_reads_over_a_white_scene() {
+        // larp-brutal: a solid classic window, nothing of the game through it.
+        assert_eq!(OBSIDIAN.a, 255);
         let worst = over(OBSIDIAN, WHITE);
         let card = over(faded(vd::SURFACE_BASE, 0.85), worst);
         for bg in [worst, card] {
@@ -1676,8 +1710,6 @@ mod tests {
                 let ratio = contrast(to_linear(ink), pill);
                 assert!(ratio >= 4.5, "{ink:?} over {scene:?}: {ratio:.2}");
             }
-            let old = blend_linear(faded(ink, 0.16), to_linear(vd::GLASS_WORST_CASE));
-            assert!(contrast(to_linear(ink), old) < 4.5);
         }
     }
 

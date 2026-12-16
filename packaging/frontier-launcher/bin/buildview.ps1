@@ -20,12 +20,7 @@ $wallpapersDir = Join-Path $PSScriptRoot 'wizard\wallpapers'
 # $Pixels: the size in pixels (drawing into a bitmap, whatever the screen's scaling), else points.
 function New-BuildFont([float]$size, [System.Drawing.FontStyle]$style = 'Regular', [switch]$Pixels) {
     $unit = if ($Pixels) { [System.Drawing.GraphicsUnit]::Pixel } else { [System.Drawing.GraphicsUnit]::Point }
-    foreach ($name in 'Bahnschrift SemiBold Condensed', 'Bahnschrift SemiBold', 'Bahnschrift') {
-        $f = New-Object System.Drawing.Font($name, $size, $style, $unit)
-        if ($f.Name -eq $name) { return $f }
-        $f.Dispose()
-    }
-    New-Object System.Drawing.Font('Segoe UI Semibold', $size, $style, $unit)
+    New-Object System.Drawing.Font('Microsoft Sans Serif', $size, $style, $unit)
 }
 
 # The original launcher cover, in the launcher colours (the launcher header's
@@ -108,7 +103,7 @@ function New-TitleCard([int]$w, [int]$h) {
     $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
     $big = New-BuildFont ([single]($w * 0.12)) -Pixels
     $g.DrawString("XBOX SERIES`nRUNTIME", $big, (New-Object System.Drawing.SolidBrush($Theme.Text)), (New-Object System.Drawing.RectangleF(0, 0, $w, ($h * 0.8))), $fmt)
-    $note = New-Object System.Drawing.Font('Segoe UI', [single]([Math]::Max(10, $w * 0.04)), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $note = New-Object System.Drawing.Font('Microsoft Sans Serif', [single]([Math]::Max(10, $w * 0.04)), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $g.DrawString("Your cover here:`nbin\wizard\cover-title.jpg", $note, (New-Object System.Drawing.SolidBrush($Theme.Muted)), (New-Object System.Drawing.RectangleF(0, ($h * 0.72), $w, ($h * 0.2))), $fmt)
     $g.Dispose()
     $bmp
@@ -222,78 +217,64 @@ function Move-BuildSlide([int]$by) {
 # The view, filling $parent: reads $progressFile; $onGame runs once the game starts ("game"), $onFail with
 # a reason if $isAlive (a scriptblock: is the start still running?) turns false before that.
 function Show-BuildView($parent, [string]$progressFile, [scriptblock]$onGame, [scriptblock]$isAlive, [scriptblock]$onFail) {
-    $w = [Math]::Max(640, $parent.ClientSize.Width); $h = [Math]::Max(360, $parent.ClientSize.Height)
+    # larp-brutal: a classic Windows dialog in the middle of the launcher's grey: a navy title bar, what is
+    # being done, a block progress bar and the percentage. No pictures, no animation.
     $canvas = New-Object System.Windows.Forms.Panel
     $canvas.Dock = 'Fill'
-    $canvas.BackColor = [System.Drawing.Color]::Black
+    $canvas.BackColor = [System.Drawing.Color]::FromArgb(0, 128, 128)
     $canvas.GetType().GetProperty('DoubleBuffered', [System.Reflection.BindingFlags]'Instance,NonPublic').SetValue($canvas, $true)
     $script:bv = @{
-        Canvas = $canvas; W = $w; H = $h; At = 0; Fraction = 0.0; Status = 'Checking what needs building...'; Pct = ''
-        Slides = (Get-BuildSlides $w $h); Loaded = @{}; File = $progressFile; OnGame = $onGame; IsAlive = $isAlive; OnFail = $onFail; Ended = $false
-        FontTitle = (New-BuildFont ([single]($h * 0.036)) 'Regular' -Pixels)
-        FontText = (New-Object System.Drawing.Font('Segoe UI', [single]([Math]::Max(11, $h * 0.022)), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel))
-        FontPct = (New-BuildFont ([single]($h * 0.04)) 'Regular' -Pixels)
-        FontArrow = (New-BuildFont ([single]($h * 0.09)) 'Regular' -Pixels)
-        Strip = [int]($h * 0.2); ArrowW = [int]($w * 0.07)
+        Canvas = $canvas; Fraction = 0.0; Status = 'Checking what needs building...'; Pct = ''; Slides = @(); Loaded = @{}
+        File = $progressFile; OnGame = $onGame; IsAlive = $isAlive; OnFail = $onFail; Ended = $false
     }
     $canvas.Add_Paint({
         param($s, $e)
         $g = $e.Graphics
-        $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'; $g.InterpolationMode = 'HighQualityBicubic'
+        $g.TextRenderingHint = 'ClearTypeGridFit'
         $cw = $s.ClientSize.Width; $ch = $s.ClientSize.Height
-        $img, $bd = Get-BuildSlide $script:bv.At
-        # The backdrop fills the canvas (cropped to it), darkened; the picture over it whole, as large as fits.
-        $scale = [Math]::Max($cw / $bd.Width, $ch / $bd.Height)
-        $bw = $bd.Width * $scale; $bh = $bd.Height * $scale
-        $g.DrawImage($bd, [single](($cw - $bw) / 2), [single](($ch - $bh) / 2), [single]$bw, [single]$bh)
-        $dark = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(140, 10, 6, 16)); $g.FillRectangle($dark, 0, 0, $cw, $ch); $dark.Dispose()
-        $fit = [Math]::Min($cw / $img.Width, $ch / $img.Height)
-        $iw = $img.Width * $fit; $ih = $img.Height * $fit
-        $g.DrawImage($img, [single](($cw - $iw) / 2), [single](($ch - $ih) / 2), [single]$iw, [single]$ih)
-        # The arrows (only with more than one slide).
-        if ($script:bv.Slides.Count -gt 1) {
-            $ab = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 0, 0, 0))
-            $g.FillRectangle($ab, 0, 0, $script:bv.ArrowW, $ch - $script:bv.Strip); $g.FillRectangle($ab, $cw - $script:bv.ArrowW, 0, $script:bv.ArrowW, $ch - $script:bv.Strip); $ab.Dispose()
-            $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-            $g.DrawString('<', $script:bv.FontArrow, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, 0, $script:bv.ArrowW, ($ch - $script:bv.Strip))), $fmt)
-            $g.DrawString('>', $script:bv.FontArrow, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(($cw - $script:bv.ArrowW), 0, $script:bv.ArrowW, ($ch - $script:bv.Strip))), $fmt)
+        $k = [Math]::Max(1.0, [Math]::Min($cw / 900.0, $ch / 560.0))
+        $dw = [int](620 * $k); $dh = [int](196 * $k)
+        $x = [int](($cw - $dw) / 2); $y = [int](($ch - $dh) / 2)
+        $grey = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(192, 192, 192))
+        $dark = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(128, 128, 128))
+        $navy = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0, 0, 128))
+        $one = [int][Math]::Max(1, [Math]::Round($k))
+        # The window: light and white on the top and left, grey and black on the bottom and right.
+        $g.FillRectangle([System.Drawing.Brushes]::Black, $x, $y, $dw, $dh)
+        $g.FillRectangle([System.Drawing.Brushes]::LightGray, $x, $y, ($dw - $one), ($dh - $one))
+        $g.FillRectangle($dark, ($x + $one), ($y + $one), ($dw - 2 * $one), ($dh - 2 * $one))
+        $g.FillRectangle([System.Drawing.Brushes]::White, ($x + $one), ($y + $one), ($dw - 3 * $one), ($dh - 3 * $one))
+        $g.FillRectangle($grey, ($x + 2 * $one), ($y + 2 * $one), ($dw - 4 * $one), ($dh - 4 * $one))
+        # The title bar.
+        $tb = New-Object System.Drawing.Rectangle(($x + 4 * $one), ($y + 4 * $one), ($dw - 8 * $one), [int](22 * $k))
+        $bar = New-Object System.Drawing.Drawing2D.LinearGradientBrush($tb, [System.Drawing.Color]::FromArgb(0, 0, 128), [System.Drawing.Color]::FromArgb(16, 132, 208), 0.0)
+        $g.FillRectangle($bar, $tb); $bar.Dispose()
+        $bold = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](12 * $k), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        $font = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](13 * $k), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+        $mid = New-Object System.Drawing.StringFormat; $mid.LineAlignment = 'Center'
+        $g.DrawString('Building shaders - larp-brutal', $bold, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(($tb.X + 6 * $k), $tb.Y, ($tb.Width - 12 * $k), $tb.Height)), $mid)
+        $m = [int](18 * $k); $ix = $x + $m; $iw = $dw - 2 * $m
+        $ty = $tb.Bottom + [int](16 * $k)
+        $g.DrawString('Building the game''s shaders. The game starts when this is done.', $font, [System.Drawing.Brushes]::Black, $ix, $ty)
+        $g.DrawString($script:bv.Status, $font, [System.Drawing.Brushes]::Black, $ix, ($ty + [int](24 * $k)))
+        # The bar: a sunken white well, navy blocks with a gap between them.
+        $by = $ty + [int](58 * $k); $bh = [int](22 * $k)
+        $g.FillRectangle($dark, $ix, $by, $iw, $one); $g.FillRectangle($dark, $ix, $by, $one, $bh)
+        $g.FillRectangle([System.Drawing.Brushes]::White, $ix, ($by + $bh - $one), $iw, $one); $g.FillRectangle([System.Drawing.Brushes]::White, ($ix + $iw - $one), $by, $one, $bh)
+        $g.FillRectangle([System.Drawing.Brushes]::White, ($ix + $one), ($by + $one), ($iw - 2 * $one), ($bh - 2 * $one))
+        $inner = $iw - 6 * $one; $blk = [int](10 * $k); $gap = [int][Math]::Max(2, 2 * $k)
+        $fill = [int]($inner * [Math]::Min(1.0, [Math]::Max(0.0, $script:bv.Fraction)))
+        for ($bx = 0; $bx + $blk -le $fill; $bx += $blk + $gap) {
+            $g.FillRectangle($navy, ($ix + 3 * $one + $bx), ($by + 3 * $one), $blk, ($bh - 6 * $one))
         }
-        # The strip: a dark band with the slide count, the title, the bar and the count.
-        $band = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, ($ch - $script:bv.Strip - 40), $cw, ($script:bv.Strip + 40))), [System.Drawing.Color]::FromArgb(0, 10, 6, 16), [System.Drawing.Color]::FromArgb(235, 10, 6, 16), 90.0)
-        $g.FillRectangle($band, 0, $ch - $script:bv.Strip - 40, $cw, $script:bv.Strip + 40); $band.Dispose()
-        $m = [int]($cw * 0.04)
-        $y = $ch - $script:bv.Strip + [int]($script:bv.Strip * 0.08)
-        $g.DrawString('Building the game''s shaders', $script:bv.FontTitle, [System.Drawing.Brushes]::White, $m, $y)
         $right = New-Object System.Drawing.StringFormat; $right.Alignment = 'Far'
-        # (no name or description of the picture: only where it is in the round)
-        $cap = "$($script:bv.At + 1) / $($script:bv.Slides.Count)"
-        $mb = New-Object System.Drawing.SolidBrush($Theme.Muted)
-        $g.DrawString($cap, $script:bv.FontText, $mb, (New-Object System.Drawing.RectangleF(0, ($y + 6), ($cw - $m), $script:bv.FontText.Height * 1.4)), $right)
-        $by = $y + [int]($script:bv.FontTitle.Height * 1.25)
-        $bhgt = [Math]::Max(8, [int]($script:bv.Strip * 0.09))
-        $track = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 40, 25, 55)); $g.FillRectangle($track, $m, $by, $cw - 2 * $m, $bhgt); $track.Dispose()
-        $fw = [int](($cw - 2 * $m) * [Math]::Min(1.0, $script:bv.Fraction))
-        if ($fw -gt 0) {
-            $r = New-Object System.Drawing.Rectangle($m, $by, $fw, $bhgt)
-            $fb = New-Object System.Drawing.Drawing2D.LinearGradientBrush($r, [System.Drawing.Color]::FromArgb(255, 46, 140), [System.Drawing.Color]::FromArgb(255, 128, 64), 0.0)
-            $g.FillRectangle($fb, $r); $fb.Dispose()
-        }
-        $ty = $by + $bhgt + [int]($script:bv.Strip * 0.07)
-        $g.DrawString($script:bv.Status, $script:bv.FontText, $mb, $m, $ty)
-        $hb = New-Object System.Drawing.SolidBrush($Theme.Heading)
-        $g.DrawString($script:bv.Pct, $script:bv.FontPct, $hb, (New-Object System.Drawing.RectangleF(0, ($ty - 4), ($cw - $m), $script:bv.FontPct.Height * 1.3)), $right)
-        $hb.Dispose(); $mb.Dispose()
-    })
-    
-    $canvas.Add_MouseClick({
-        param($s, $e)
-        if ($e.Y -gt $s.ClientSize.Height - $script:bv.Strip) { return }
-        if ($e.X -lt $s.ClientSize.Width / 2) { Move-BuildSlide -1 } else { Move-BuildSlide 1 }
-        $script:bv.Rotate.Stop(); $script:bv.Rotate.Start()
+        $pct = if ($script:bv.Pct) { "$($script:bv.Pct) done" } else { '' }
+        $g.DrawString($pct, $font, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($ix, ($by + $bh + 8 * $k), $iw, (20 * $k))), $right)
+        $muted = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(64, 64, 64))
+        $g.DrawString('Closing the launcher does not stop the build.', $font, $muted, $ix, ($by + $bh + 8 * $k)); $muted.Dispose()
+        $grey.Dispose(); $dark.Dispose(); $navy.Dispose(); $bold.Dispose(); $font.Dispose()
     })
     $rotate = New-Object System.Windows.Forms.Timer
-    $rotate.Interval = 8000
-    $rotate.Add_Tick({ Move-BuildSlide 1 })
     $script:bv.Rotate = $rotate
     $poll = New-Object System.Windows.Forms.Timer
     $poll.Interval = 250
@@ -302,14 +283,12 @@ function Show-BuildView($parent, [string]$progressFile, [scriptblock]$onGame, [s
     $parent.Controls.Add($canvas)
     $canvas.BringToFront()
     $canvas.Focus() | Out-Null
-    $rotate.Start(); $poll.Start()
+    $poll.Start()
 }
 # Left / Right from the form's key handler while the view shows.
 function Send-BuildKey($key) {
     if (-not $script:bv.Canvas) { return $false }
-    if ($key -eq 'Left') { Move-BuildSlide -1 } elseif ($key -eq 'Right') { Move-BuildSlide 1 } else { return $false }
-    $script:bv.Rotate.Stop(); $script:bv.Rotate.Start()
-    $true
+    $false
 }
 function Update-BuildView {
     $bv = $script:bv
@@ -346,7 +325,6 @@ function Close-BuildView {
     $bv.Poll.Stop(); $bv.Rotate.Stop()
     $bv.Canvas.Parent.Controls.Remove($bv.Canvas)
     $bv.Canvas.Dispose()
-    foreach ($k in @($bv.Loaded.Keys)) { if ($bv.Slides[$k][0] -is [string]) { $bv.Loaded[$k][0].Dispose() } }
     $script:bv = @{}
 }
 
@@ -357,6 +335,8 @@ $script:wallFolders = $null
 $script:wallLast = ''
 $script:wallPath = $null
 function New-WizardBackdrop([int]$w, [int]$h, [switch]$Again) {
+    # larp-brutal: the setup pages keep the plain grey (no pictures behind the questions).
+    return $null
     if ($w -lt 50 -or $h -lt 50) { return $null }
     # -Again: the same picture at a new size (after a resize).
     if ($Again -and $script:wallPath) { $path = $script:wallPath } else {

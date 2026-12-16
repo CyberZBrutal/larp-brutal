@@ -156,7 +156,12 @@ fn paint_loop(from: Receiver<Snapshot>) {
             continue;
         }
         let mut canvas = small::paint(&s, s.height);
-        shade(&mut canvas.px, canvas.w, |_| 0.9 * super::panels::opacity());
+        if super::panels::classic() {
+            shade(&mut canvas.px, canvas.w, |_| 1.0);
+            raise(&mut canvas.px, canvas.w);
+        } else {
+            shade(&mut canvas.px, canvas.w, |_| 0.9 * super::panels::opacity());
+        }
         let strip = Arc::new((canvas.w, canvas.h, straight(&canvas.px)));
         // Under the record's lock, which a change of size takes: a picture made as the panel is
         // hidden is not shown after.
@@ -192,6 +197,32 @@ fn shade(px: &mut [u8], w: u32, strength: impl Fn(usize) -> f32) {
             }
             p[3] = ((a + under) * 255.0).round() as u8;
         }
+    }
+}
+
+/// The classic raised edge round a solid picture `w` wide: light on the top and left, dark on the
+/// bottom and right (larp-brutal).
+fn raise(px: &mut [u8], w: u32) {
+    let w = w as usize;
+    let h = px.len() / (w * 4).max(1);
+    if w < 4 || h < 4 {
+        return;
+    }
+    let mut put = |x: usize, y: usize, c: u8| {
+        let at = (y * w + x) * 4;
+        px[at..at + 4].copy_from_slice(&[c, c, c, 255]);
+    };
+    for x in 0..w {
+        put(x, 0, 223);
+        put(x, 1, 255);
+        put(x, h - 2, 128);
+        put(x, h - 1, 0);
+    }
+    for y in 0..h {
+        put(0, y, 223);
+        put(1, y, 255);
+        put(w - 2, y, 128);
+        put(w - 1, y, 0);
     }
 }
 

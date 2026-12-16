@@ -65,7 +65,7 @@ fn link(id: SettingId) -> Link {
             Link::Kept { key: "overlay_hud", var: None, values: &["off", "compact", "expanded"], takes: Takes::Now }
         }
         SettingId::ReduceMotion => {
-            Link::Kept { key: "overlay_reduce_motion", var: None, values: &["", "1"], takes: Takes::Now }
+            Link::Kept { key: "overlay_reduce_motion", var: None, values: &["0", ""], takes: Takes::Now }
         }
         SettingId::BootHint => Link::Kept { key: "overlay_hint", var: None, values: &["0", ""], takes: Takes::Now },
         SettingId::MenuStyle => Link::MenuStyle,
@@ -407,7 +407,7 @@ impl OverlayHost for OverlaySettings {
         larp_gpu::bug_bundle::take_notice()
     }
 
-    fn poll_nr_toast(&mut self) -> Option<bool> {
+    fn poll_nr_toast(&mut self) -> Option<u8> {
         super::menu::take_nr_toast()
     }
 }

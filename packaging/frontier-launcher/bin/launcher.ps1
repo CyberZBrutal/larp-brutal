@@ -66,42 +66,26 @@ Add-Type -Namespace LarpLauncher -Name Native -MemberDefinition @'
 # Windows' dark scrollbar theme on a scrolling panel, where Windows gives it (they were white on the dark launcher;
 # seen 10 Dec). uxtheme's undocumented ordinals (SetPreferredAppMode #135, AllowDarkModeForWindow #133) that forced
 # it everywhere are gone: imports by ordinal made Kaspersky take launcher.ps1 for a trojan (RC9, 11 Dec).
-function Set-DarkScroll($control) {
-    $control.Add_HandleCreated({ try { [void][LarpLauncher.Native]::SetWindowTheme($this.Handle, 'DarkMode_Explorer', $null) } catch { } })
-}
+function Set-DarkScroll($control) { }
 # The window's icon and title bar (11 Dec): an icon of our own drawing (a sunset over the sea with a palm, after
 # the game's setting; no artwork of the game's), and the title bar in the launcher's purple (Windows 11's caption
 # colour, DWMWA_CAPTION_COLOR 35, its text DWMWA_TEXT_COLOR 36; Windows 10 keeps its own bar).
 function New-LauncherIcon {
-    # larp-brutal's mark: a graphite tile, a hazard-striped foot and a green "B".
+    # larp-brutal's mark: a grey 3-D tile with a navy "B", as a classic Windows icon.
     $bmp = New-Object System.Drawing.Bitmap(64, 64)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = 'AntiAlias'
     $g.TextRenderingHint = 'AntiAliasGridFit'
-    $g.Clear([System.Drawing.Color]::Transparent)
-    $box = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $r = 12; $box.AddArc(0, 0, $r, $r, 180, 90); $box.AddArc(63 - $r, 0, $r, $r, 270, 90); $box.AddArc(63 - $r, 63 - $r, $r, $r, 0, 90); $box.AddArc(0, 63 - $r, $r, $r, 90, 90); $box.CloseFigure()
-    $steel = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 64, 64)), [System.Drawing.Color]::FromArgb(52, 57, 63), [System.Drawing.Color]::FromArgb(16, 17, 19), 90.0)
-    $g.FillPath($steel, $box)
-    $g.SetClip($box)
-    $amber = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 196, 0))
-    $black = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(16, 17, 19))
-    $g.FillRectangle($amber, 0, 50, 64, 14)
-    for ($x = -14; $x -lt 70; $x += 12) {
-        $stripe = New-Object System.Drawing.Drawing2D.GraphicsPath
-        $stripe.AddPolygon([System.Drawing.PointF[]]@((New-Object System.Drawing.PointF($x, 64)), (New-Object System.Drawing.PointF(($x + 6), 64)), (New-Object System.Drawing.PointF(($x + 20), 50)), (New-Object System.Drawing.PointF(($x + 14), 50))))
-        $g.FillPath($black, $stripe); $stripe.Dispose()
-    }
-    $font = $null
-    foreach ($name in 'Bahnschrift SemiBold Condensed', 'Bahnschrift', 'Segoe UI Black') {
-        $f = New-Object System.Drawing.Font($name, 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-        if ($f.Name -eq $name) { $font = $f; break }
-        $f.Dispose()
-    }
-    if (-not $font) { $font = New-Object System.Drawing.Font('Segoe UI', 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel) }
-    $green = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(36, 214, 110))
+    $g.Clear([System.Drawing.Color]::FromArgb(192, 192, 192))
+    $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::White)
+    $grey = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(128, 128, 128))
+    $black = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::Black)
+    $g.FillRectangle($white, 0, 0, 64, 4); $g.FillRectangle($white, 0, 0, 4, 64)
+    $g.FillRectangle($black, 0, 60, 64, 4); $g.FillRectangle($black, 60, 0, 4, 64)
+    $g.FillRectangle($grey, 4, 56, 56, 4); $g.FillRectangle($grey, 56, 4, 4, 56)
+    $font = New-Object System.Drawing.Font('Microsoft Sans Serif', 40, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $navy = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0, 0, 128))
     $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
-    $g.DrawString('B', $font, $green, (New-Object System.Drawing.RectangleF(0, -2, 64, 52)), $fmt)
+    $g.DrawString('B', $font, $navy, (New-Object System.Drawing.RectangleF(0, 2, 60, 58)), $fmt)
     $g.Dispose()
     $h = $bmp.GetHicon()
     $icon = ([System.Drawing.Icon]::FromHandle($h)).Clone()
@@ -113,8 +97,8 @@ function Set-LarpWindow($window) {
     if ($script:launcherIcon) { $window.Icon = $script:launcherIcon }
     $window.Add_HandleCreated({
         try {
-            $caption = 0x1C1917   # COLORREF 0x00BBGGRR: RGB(23, 25, 28), larp-brutal's graphite
-            $text = 0xEAF0EC
+            $caption = 0x800000   # COLORREF 0x00BBGGRR: navy, the classic active title bar
+            $text = 0xFFFFFF
             [void][LarpLauncher.Native]::DwmSetWindowAttribute($this.Handle, 35, [ref]$caption, 4)
             [void][LarpLauncher.Native]::DwmSetWindowAttribute($this.Handle, 36, [ref]$text, 4)
         } catch { }
@@ -144,34 +128,30 @@ public static bool Read(out State state) {
     return false;
 }
 '@
-# The launcher's colours: dark panels, one accent for what has focus and what is chosen.
-# larp-brutal's own palette: graphite steel, toxic green for what is chosen, hazard amber for headings.
+# larp-brutal's look: classic Windows (9x). Grey 3-D controls, black text, white fields to type or pick in,
+# navy for what is chosen. No gradients, no animation: what can be clicked looks like a button.
 $Theme = @{
-    Back       = [System.Drawing.Color]::FromArgb(13, 14, 16)
-    Panel      = [System.Drawing.Color]::FromArgb(23, 25, 28)
-    Field      = [System.Drawing.Color]::FromArgb(35, 38, 42)
-    FieldHover = [System.Drawing.Color]::FromArgb(50, 55, 61)
-    Focus      = [System.Drawing.Color]::FromArgb(22, 96, 56)
-    Border     = [System.Drawing.Color]::FromArgb(70, 76, 84)
-    Text       = [System.Drawing.Color]::FromArgb(236, 240, 234)
-    Muted      = [System.Drawing.Color]::FromArgb(158, 168, 162)
-    Heading    = [System.Drawing.Color]::FromArgb(255, 196, 0)
-    Accent     = [System.Drawing.Color]::FromArgb(18, 158, 76)
-    AccentHover = [System.Drawing.Color]::FromArgb(36, 190, 100)
-    AccentDim  = [System.Drawing.Color]::FromArgb(16, 72, 42)
-    Warn       = [System.Drawing.Color]::FromArgb(255, 96, 72)
-    Good       = [System.Drawing.Color]::FromArgb(96, 214, 255)
+    Back       = [System.Drawing.Color]::FromArgb(192, 192, 192)
+    Panel      = [System.Drawing.Color]::FromArgb(192, 192, 192)
+    Field      = [System.Drawing.Color]::FromArgb(192, 192, 192)
+    Input      = [System.Drawing.Color]::FromArgb(255, 255, 255)
+    FieldHover = [System.Drawing.Color]::FromArgb(192, 192, 192)
+    Focus      = [System.Drawing.Color]::FromArgb(255, 255, 255)
+    Border     = [System.Drawing.Color]::FromArgb(128, 128, 128)
+    Text       = [System.Drawing.Color]::FromArgb(0, 0, 0)
+    Muted      = [System.Drawing.Color]::FromArgb(64, 64, 64)
+    Heading    = [System.Drawing.Color]::FromArgb(0, 0, 128)
+    Accent     = [System.Drawing.Color]::FromArgb(0, 0, 128)
+    AccentHover = [System.Drawing.Color]::FromArgb(0, 0, 160)
+    AccentDim  = [System.Drawing.Color]::FromArgb(0, 0, 128)
+    Warn       = [System.Drawing.Color]::FromArgb(170, 0, 0)
+    Good       = [System.Drawing.Color]::FromArgb(0, 110, 0)
 }
-# The display face: Bahnschrift's condensed cut (Windows' own, close to the game's titles), else Segoe UI.
+# The display face: Microsoft Sans Serif, bold (the classic dialogs' face).
 function New-DisplayFont([float]$size) {
-    foreach ($name in 'Bahnschrift SemiBold Condensed', 'Bahnschrift SemiBold', 'Bahnschrift') {
-        $f = New-Object System.Drawing.Font($name, $size)
-        if ($f.Name -eq $name) { return $f }
-        $f.Dispose()
-    }
-    New-Object System.Drawing.Font('Segoe UI Semibold', $size)
+    New-Object System.Drawing.Font('Microsoft Sans Serif', $size, [System.Drawing.FontStyle]::Bold)
 }
-[System.Windows.Forms.Application]::EnableVisualStyles()
+# (No visual styles: Windows draws its classic 3-D buttons, lists, tabs and scroll bars.)
 . (Join-Path $PSScriptRoot 'setup.ps1')
 # DLSS and Streamline versions from RHI's list (the Setup tab's row).
 . (Join-Path $PSScriptRoot 'dlssversions.ps1')
@@ -449,7 +429,7 @@ $script:atPoint = if ($At -match '^(-?\d+),(-?\d+)$') { New-Object System.Drawin
 $form.FormBorderStyle = 'Sizable'
 $form.MaximizeBox = $true
 $form.AutoScaleMode = 'None'
-$form.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+$form.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 9)
 $form.BackColor = $Theme.Back
 $form.ForeColor = $Theme.Text
 $form.KeyPreview = $true
@@ -471,28 +451,16 @@ $header = New-Object System.Windows.Forms.Panel
 $header.Dock = 'Top'
 $header.Height = 56
 $header.BackColor = $Theme.Panel
-# larp-brutal's header: graphite into deep green, a hazard stripe along its foot.
+# larp-brutal's header: plain grey, an etched line along its foot (as a classic dialog's group line).
 $header.Add_Paint({
     param($s, $e)
     $r = $s.ClientRectangle
     if ($r.Width -lt 2 -or $r.Height -lt 2) { return }
-    $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($r, [System.Drawing.Color]::Black, [System.Drawing.Color]::Black, 0.0)
-    $blend = New-Object System.Drawing.Drawing2D.ColorBlend(4)
-    $blend.Colors = @([System.Drawing.Color]::FromArgb(23, 25, 28), [System.Drawing.Color]::FromArgb(28, 31, 35), [System.Drawing.Color]::FromArgb(14, 64, 38), [System.Drawing.Color]::FromArgb(10, 110, 56))
-    $blend.Positions = @(0.0, 0.45, 0.85, 1.0)
-    $brush.InterpolationColors = $blend
-    $e.Graphics.FillRectangle($brush, $r)
-    $brush.Dispose()
-    $e.Graphics.SmoothingMode = 'AntiAlias'
-    $foot = 5
-    $amber = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 196, 0))
-    $black = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(16, 17, 19))
-    $e.Graphics.FillRectangle($amber, 0, ($r.Height - $foot), $r.Width, $foot)
-    for ($x = -10; $x -lt $r.Width + 10; $x += 18) {
-        $pts = [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF($x, $r.Height)), (New-Object System.Drawing.PointF(($x + 9), $r.Height)), (New-Object System.Drawing.PointF(($x + 9 + $foot), ($r.Height - $foot))), (New-Object System.Drawing.PointF(($x + $foot), ($r.Height - $foot))))
-        $e.Graphics.FillPolygon($black, $pts)
-    }
-    $amber.Dispose(); $black.Dispose()
+    $e.Graphics.Clear($Theme.Back)
+    $dark = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(128, 128, 128))
+    $e.Graphics.DrawLine($dark, 0, ($r.Height - 2), $r.Width, ($r.Height - 2))
+    $e.Graphics.DrawLine([System.Drawing.Pens]::White, 0, ($r.Height - 1), $r.Width, ($r.Height - 1))
+    $dark.Dispose()
 })
 $header.Add_Resize({ $this.Invalidate() })
 $form.Controls.Add($header)
@@ -501,13 +469,13 @@ $brand.Text = 'larp-brutal'
 $brand.AutoSize = $true
 $brand.BackColor = [System.Drawing.Color]::Transparent
 $brand.Location = New-Object System.Drawing.Point(18, 10)
-$brand.Font = New-DisplayFont 18
+$brand.Font = New-DisplayFont 15
 $brand.ForeColor = $Theme.Text
 $header.Controls.Add($brand)
 $headerInfo = New-Object System.Windows.Forms.Label
 $headerInfo.AutoSize = $true
 $headerInfo.Location = New-Object System.Drawing.Point(190, 21)
-$headerInfo.ForeColor = $Theme.Muted
+$headerInfo.ForeColor = $Theme.Text
 $headerInfo.BackColor = [System.Drawing.Color]::Transparent
 $headerInfo.Text = "$gpu" + $(if ($driver) { "   driver $driver" } else { '' }) + "   $monitor" + $(if ($refresh) { " at $refresh Hz" } else { '' })
 $header.Controls.Add($headerInfo)
@@ -625,9 +593,49 @@ function Stop-Group {
 function Set-GroupVisible($group, [bool]$on) { foreach ($c in $group) { $c.Visible = $on } }
 function Add-Heading([string]$text) {
     $l = Add-Label $text $script:y ($script:col + 10) 540
-    $l.Font = New-DisplayFont 11.5
+    $l.Font = New-DisplayFont 10
     $l.ForeColor = $Theme.Heading
+    $l.AutoSize = $true
+    $script:headingLabels.Add($l)
     $script:y += 26
+}
+# larp-brutal: each heading's rows in an etched frame, as a classic dialog's group box: the frame starts at
+# the heading's middle, runs round the rows under it (in its column) and stops before the next heading.
+$script:headingLabels = [System.Collections.Generic.List[object]]::new()
+function Draw-SectionFrames($page, $g) {
+    $hs = @($script:headingLabels | Where-Object { $_.Parent -eq $page -and $_.Visible })
+    if (-not $hs.Count) { return }
+    $lefts = @($hs | ForEach-Object { $_.Left } | Sort-Object -Unique)
+    $cols = [System.Collections.Generic.List[int]]::new()
+    foreach ($x in $lefts) { if (-not $cols.Count -or $x - $cols[$cols.Count - 1] -gt 60) { $cols.Add($x) } }
+    $all = @($page.Controls | Where-Object { $_.Visible -and -not $script:headingLabels.Contains($_) })
+    $dark = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(128, 128, 128))
+    $light = [System.Drawing.Pens]::White
+    for ($ci = 0; $ci -lt $cols.Count; $ci++) {
+        $cl = $cols[$ci]; $cr = if ($ci + 1 -lt $cols.Count) { $cols[$ci + 1] } else { [int]::MaxValue }
+        $mine = @($hs | Where-Object { $_.Left -ge $cl - 4 -and $_.Left -lt $cr - 4 } | Sort-Object Top)
+        $inCol = @($all | Where-Object { $_.Left -ge $cl - 4 -and $_.Left -lt $cr - 4 })
+        for ($j = 0; $j -lt $mine.Count; $j++) {
+            $h = $mine[$j]; $next = if ($j + 1 -lt $mine.Count) { $mine[$j + 1].Top } else { [int]::MaxValue }
+            $rows = @($inCol | Where-Object { $_.Top -gt $h.Top + 2 -and $_.Top -lt $next })
+            if (-not $rows.Count) { continue }
+            $pad = [int][Math]::Max(4, $h.Height / 3)
+            $x0 = $cl - $pad - 2; $y0 = $h.Top + [int]($h.Height / 2)
+            $x1 = ($rows | Measure-Object Right -Maximum).Maximum + $pad
+            if ($cr -ne [int]::MaxValue) { $x1 = [Math]::Min($x1, $cr - 2 * $pad - 4) }
+            $y1 = ($rows | Measure-Object Bottom -Maximum).Maximum + $pad
+            if ($next -ne [int]::MaxValue) { $y1 = [Math]::Min($y1, $next - 2) }
+            foreach ($pen in @(@($dark, 0), @($light, 1))) {
+                $p = $pen[0]; $o = $pen[1]
+                $g.DrawLine($p, ($x0 + $o), ($y0 + $o), ($h.Left - 3), ($y0 + $o))
+                $g.DrawLine($p, ($h.Right + 2), ($y0 + $o), ($x1 - 1 + $o), ($y0 + $o))
+                $g.DrawLine($p, ($x0 + $o), ($y0 + $o), ($x0 + $o), ($y1 - 1 + $o))
+                $g.DrawLine($p, ($x0 + $o), ($y1 - 1 + $o), ($x1 - 1 + $o), ($y1 - 1 + $o))
+                $g.DrawLine($p, ($x1 - 1 + $o), ($y0 + $o), ($x1 - 1 + $o), ($y1 - 1 + $o))
+            }
+        }
+    }
+    $dark.Dispose()
 }
 # A choice for options.ini's `key`: items are @(label, value). A value in options.ini that is not among
 # them (shader hashes, a number) is kept as a "Custom" item.
@@ -879,7 +887,7 @@ function New-ReleaseCard($parent, [string]$track, [int]$x, [int]$y, [int]$w, [in
     $t = New-Object System.Windows.Forms.Label
     $t.Location = New-Object System.Drawing.Point(10, 6)
     $t.Size = New-Object System.Drawing.Size(($w - 230), 22)
-    $t.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+    $t.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10, [System.Drawing.FontStyle]::Bold)
     $t.ForeColor = $Theme.Heading
     $t.Text = if (Test-UpdateApiConfigured) { "$($TrackNames[$track]): checking..." } else { "$($TrackNames[$track]): manual updates" }
     $c.Controls.Add($t)
@@ -893,7 +901,7 @@ function New-ReleaseCard($parent, [string]$track, [int]$x, [int]$y, [int]$w, [in
     $b = New-Object System.Windows.Forms.Button
     $b.Location = New-Object System.Drawing.Point(($w - 212), 4)
     $b.Size = New-Object System.Drawing.Size(202, 30)
-    $b.FlatStyle = 'Flat'; $b.BackColor = $Theme.AccentDim; $b.ForeColor = [System.Drawing.Color]::White
+    $b.FlatStyle = 'Standard'; $b.BackColor = $Theme.AccentDim; $b.ForeColor = [System.Drawing.Color]::White
     $b.Text = "Get the newest $(if ($track -eq 'rc') { 'RC' } else { 'Experimental' })"
     $b.Enabled = $false
     $b.Tag = $track
@@ -903,7 +911,7 @@ function New-ReleaseCard($parent, [string]$track, [int]$x, [int]$y, [int]$w, [in
     $sw = New-Object System.Windows.Forms.Button
     $sw.Location = New-Object System.Drawing.Point(($w - 212), 38)
     $sw.Size = New-Object System.Drawing.Size(99, 26)
-    $sw.FlatStyle = 'Flat'; $sw.BackColor = $Theme.Field; $sw.ForeColor = $Theme.Text
+    $sw.FlatStyle = 'Standard'; $sw.BackColor = $Theme.Field; $sw.ForeColor = $Theme.Text
     $sw.Text = 'Switch to'
     $sw.Tag = $track
     $sw.Add_Click({ Switch-LauncherTrack ([string]$this.Tag) })
@@ -911,7 +919,7 @@ function New-ReleaseCard($parent, [string]$track, [int]$x, [int]$y, [int]$w, [in
     $rb = New-Object System.Windows.Forms.Button
     $rb.Location = New-Object System.Drawing.Point(($w - 109), 38)
     $rb.Size = New-Object System.Drawing.Size(99, 26)
-    $rb.FlatStyle = 'Flat'; $rb.BackColor = $Theme.Field; $rb.ForeColor = $Theme.Text
+    $rb.FlatStyle = 'Standard'; $rb.BackColor = $Theme.Field; $rb.ForeColor = $Theme.Text
     $rb.Text = 'Roll back...'
     $rb.Tag = $track
     $rb.Add_Click({ Show-Rollback ([string]$this.Tag) })
@@ -1142,7 +1150,7 @@ function Get-NewestOfTrack([string]$track) {
 $script:page = New-Page 'Setup'
 $cardText = "Graphics card: $gpu" + $(if ($driver) { " (driver $driver)" } else { '' }) + "    Monitor: $monitor" + $(if ($refresh) { " at $refresh Hz" } else { '' })
 $cl = Add-Label $cardText 12
-$cl.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$cl.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 9, [System.Drawing.FontStyle]::Bold)
 $setupHint = Add-Label 'This replaces configure.cmd. Choose the game''s folder once; the other steps are for NVIDIA cards and can be done at any time.' 34 10 1100 $true
 # The newest Release Candidate and Experimental build, each with a button to get it.
 New-ReleaseCard $script:page 'rc' 10 58 555 70 | Out-Null
@@ -1232,7 +1240,7 @@ $out = New-Object System.Windows.Forms.TextBox
 $out.Multiline = $true
 $out.ReadOnly = $true
 $out.ScrollBars = 'Vertical'
-$out.Font = New-Object System.Drawing.Font('Consolas', 9)
+$out.Font = New-Object System.Drawing.Font('Lucida Console', 9)
 $out.Location = New-Object System.Drawing.Point(10, $script:y)
 $out.Size = New-Object System.Drawing.Size(550, 230)
 $script:page.Controls.Add($out)
@@ -2227,7 +2235,7 @@ if ($gameRows.Count -eq 0) {
 } else {
     # (Three lines in bold: the frame generator's name can span two lines.)
     $techStatus = Add-Label '' $script:y 580 540 $false 60
-    $techStatus.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+    $techStatus.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 9, [System.Drawing.FontStyle]::Bold)
     $script:y += 64
     Add-RowChoice 'upscaler_mode' 'Quality is recommended for Super Resolution. Ultra Quality renders at 0.77 of the output size and may cause shadow flicker.'
     Add-RowChoice 'upscaler_sharpening' 'Sharpening of the upscaled picture: FSR''s own under FSR, NVIDIA Image Scaling under DLSS.'
@@ -2545,8 +2553,8 @@ Add-Choice 'input_mix' 'Mix inputs' @(@('On', 'on'), @('Off', 'off')) 'off' '' |
 # controller, smooth comes back if this put the cap there.
 $script:pacingForced = $false
 $pacingWarn = Add-Label '' ($script:y) 10 540 $false 18
-$pacingWarn.ForeColor = [System.Drawing.Color]::FromArgb(255, 80, 80)
-$pacingWarn.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+$pacingWarn.ForeColor = [System.Drawing.Color]::FromArgb(170, 0, 0)
+$pacingWarn.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 9, [System.Drawing.FontStyle]::Bold)
 $script:y += 22
 function Set-PacingValue([string]$v) {
     $c = $choices['frame_pacing']
@@ -2662,7 +2670,7 @@ function New-MakerPage([string]$maker, [string]$title) {
     if ($mine -and $maker -ne $mine) {
         $w = Add-Label "These options are for $($makerName[$maker]) cards. This PC has $gpu ($($makerName[$mine])): most of them do nothing on it, and some (the fixes) cost long shader rebuilds or break the picture. Change them only to test." 8 10 1110 $false 36
         $w.ForeColor = $Theme.Warn
-        $w.Font = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+        $w.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 9, [System.Drawing.FontStyle]::Bold)
         # (Bold takes more room than the label was measured for: measured again in its own font.)
         $w.Height = Measure-LabelHeight $w.Text $w.Font $w.Width
         $script:y = $w.Top + $w.Height + 10
@@ -3100,10 +3108,10 @@ $envBox.AcceptsReturn = $true
 $envBox.AcceptsTab = $false
 $envBox.ScrollBars = 'Both'
 $envBox.WordWrap = $false
-$envBox.Font = New-Object System.Drawing.Font('Consolas', 11)
-$envBox.BorderStyle = 'FixedSingle'
-$envBox.BackColor = [System.Drawing.Color]::FromArgb(12, 13, 16)
-$envBox.ForeColor = [System.Drawing.Color]::FromArgb(240, 242, 246)
+$envBox.Font = New-Object System.Drawing.Font('Lucida Console', 11)
+$envBox.BorderStyle = 'Fixed3D'
+$envBox.BackColor = $Theme.Input
+$envBox.ForeColor = $Theme.Text
 $envBox.Location = New-Object System.Drawing.Point(580, $script:y)
 $envBox.Size = New-Object System.Drawing.Size(540, 300)
 if (Test-Path -LiteralPath $envFile) { $envBox.Text = [IO.File]::ReadAllText($envFile) }
@@ -3170,7 +3178,7 @@ function New-DualSenseRows($parent, [int]$x, [int]$y, [int]$cols) {
     $parent.Controls.Add($state)
     $check = New-Object System.Windows.Forms.Button
     $check.Text = 'Check again'; $check.Location = New-Object System.Drawing.Point(($x + 870), $y); $check.Size = New-Object System.Drawing.Size(180, 28)
-    $check.FlatStyle = 'Flat'; $check.BackColor = $Theme.Field; $check.ForeColor = $Theme.Text; $check.FlatAppearance.BorderColor = $Theme.Border
+    $check.FlatStyle = 'Standard'; $check.BackColor = $Theme.Field; $check.ForeColor = $Theme.Text; $check.FlatAppearance.BorderColor = $Theme.Border
     $check.Add_Click({ Update-DualSenseRows })
     $parent.Controls.Add($check)
     $rows = [ordered]@{}
@@ -3185,7 +3193,7 @@ function New-DualSenseRows($parent, [int]$x, [int]$y, [int]$cols) {
         $cb = New-Object System.Windows.Forms.ComboBox
         $cb.DropDownStyle = 'DropDownList'
         $cb.Location = New-Object System.Drawing.Point(($cx + 190), $cy); $cb.Size = New-Object System.Drawing.Size($comboW, 26)
-        $cb.FlatStyle = 'Flat'; $cb.BackColor = $Theme.Field; $cb.ForeColor = $Theme.Text
+        $cb.FlatStyle = 'Standard'; $cb.BackColor = $Theme.Field; $cb.ForeColor = $Theme.Text
         foreach ($i in $choices[$k].Tag) { [void]$cb.Items.Add($i[0]) }
         $cb.Tag = $k
         if (New-NumberSlider $parent $k ($cx + 190 + [int]($comboW / 2) + 4) $cy ([int]($comboW / 2) - 4)) { $cb.Width = [int]($comboW / 2) }
@@ -3740,8 +3748,8 @@ $pad.Add_Paint({
     $body = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(222, 224, 228))
     $dark = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(70, 72, 78))
     $line = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(150, 150, 155)), 1
-    $f1 = New-Object System.Drawing.Font('Segoe UI', 11.3, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
-    $f2 = New-Object System.Drawing.Font('Segoe UI', 10.7, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
+    $f1 = New-Object System.Drawing.Font('Microsoft Sans Serif', 11.3, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $f2 = New-Object System.Drawing.Font('Microsoft Sans Serif', 10.7, [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Pixel)
     $grey = New-Object System.Drawing.SolidBrush $Theme.Muted
     $blue = New-Object System.Drawing.SolidBrush $Theme.Heading
     $white = New-Object System.Drawing.SolidBrush $Theme.Text
@@ -3822,7 +3830,7 @@ $dsTop = 0; foreach ($c in $keysPage.Controls) { if ($c.Bottom -gt $dsTop) { $ds
 $dsHead = New-Object System.Windows.Forms.Label
 $dsHead.Text = 'DualSense (PlayStation controller): haptics, adaptive triggers, trigger rumble, light bar'
 $dsHead.Location = New-Object System.Drawing.Point(10, ($dsTop + 24)); $dsHead.Size = New-Object System.Drawing.Size(1000, 24)
-$dsHead.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10); $dsHead.ForeColor = $Theme.Heading
+$dsHead.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10, [System.Drawing.FontStyle]::Bold); $dsHead.ForeColor = $Theme.Heading
 $keysPage.Controls.Add($dsHead)
 $keysDs = New-DualSenseRows $keysPage 10 ($dsTop + 56) 2
 $keysPage.Add_Enter({ Update-DualSenseRows })
@@ -4036,7 +4044,7 @@ function New-FooterButton([string]$text, [int]$width, $parent, [scriptblock]$cli
     $b.Text = $text
     $b.Size = New-Object System.Drawing.Size($width, 38)
     $b.Margin = New-Object System.Windows.Forms.Padding(4, 0, 4, 0)
-    $b.FlatStyle = 'Flat'
+    $b.FlatStyle = 'Standard'
     $b.FlatAppearance.BorderColor = $Theme.Border
     $b.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
     $b.BackColor = $Theme.Field
@@ -4095,8 +4103,10 @@ function Update-Sidebar {
     foreach ($b in $sidebar.Controls) {
         $on = $b.Tag -eq $tabs.SelectedTab
         $b.Text = $b.Tag.Text
-        $b.BackColor = if ($on) { $Theme.AccentDim } else { $Theme.Panel }
-        $b.ForeColor = if ($on) { $Theme.Text } elseif ($b.Tag.Text -match '\(!\)') { $Theme.Warn } else { $Theme.Muted }
+        $b.BackColor = if ($on) { $Theme.Accent } else { $Theme.Field }
+        $b.ForeColor = if ($on) { [System.Drawing.Color]::White } elseif ($b.Tag.Text -match '\(!\)') { $Theme.Warn } else { $Theme.Text }
+        $style = if ($on) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }
+        if ($b.Font.Style -ne $style) { $b.Font = New-Object System.Drawing.Font($b.Font, $style) }
     }
 }
 foreach ($pg in $tabs.TabPages) {
@@ -4106,13 +4116,13 @@ foreach ($pg in $tabs.TabPages) {
     $b.AutoSize = $true
     $b.AutoSizeMode = 'GrowAndShrink'
     $b.MinimumSize = New-Object System.Drawing.Size(0, 34)
-    $b.Margin = New-Object System.Windows.Forms.Padding(0, 0, 4, 0)
+    $b.Margin = New-Object System.Windows.Forms.Padding(0, 4, 2, 0)
     $b.TextAlign = 'MiddleCenter'
     $b.Padding = New-Object System.Windows.Forms.Padding(8, 0, 8, 0)
-    $b.FlatStyle = 'Flat'
+    $b.FlatStyle = 'Standard'
     $b.FlatAppearance.BorderSize = 0
     $b.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
-    $b.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+    $b.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10)
     $b.Add_Click({ $tabs.SelectedTab = $this.Tag })
     $sidebar.Controls.Add($b)
 }
@@ -4129,25 +4139,8 @@ function Get-ScrollParent($c) {
 }
 function Add-FocusMark($c) {
     $c.Add_Enter({
-        $me = $this
-        if ($me -is [System.Windows.Forms.Button]) {
-            $script:focusRestore[$me] = @($me.FlatAppearance.BorderColor, $me.FlatAppearance.BorderSize)
-            $me.FlatAppearance.BorderColor = $Theme.Accent
-            $me.FlatAppearance.BorderSize = 2
-        } else {
-            $script:focusRestore[$me] = $me.BackColor
-            $me.BackColor = $Theme.Focus
-        }
-        $sp = Get-ScrollParent $me
-        if ($sp) { $sp.ScrollControlIntoView($me) }
-    })
-    $c.Add_Leave({
-        $me = $this
-        if (-not $script:focusRestore.ContainsKey($me)) { return }
-        $was = $script:focusRestore[$me]
-        if ($me -is [System.Windows.Forms.Button]) { $me.FlatAppearance.BorderColor = $was[0]; $me.FlatAppearance.BorderSize = $was[1] }
-        else { $me.BackColor = $was }
-        $script:focusRestore.Remove($me)
+        $sp = Get-ScrollParent $this
+        if ($sp) { $sp.ScrollControlIntoView($this) }
     })
 }
 # The Controls tab's DualSense rows were made before this function: they get their mark now.
@@ -4155,29 +4148,65 @@ foreach ($cb in $keysDs.Rows.Values) { Add-FocusMark $cb }
 function Set-Skin($parent) {
     foreach ($c in $parent.Controls) {
         switch ($c.GetType().Name) {
-            'ComboBox' { $c.FlatStyle = 'Flat'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
+            'ComboBox' { $c.FlatStyle = 'Standard'; $c.BackColor = $Theme.Input; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
             'TextBox' {
-                # The environment box keeps its own colours (near black, white text) and is not
-                # recoloured on focus, so what is typed and selected stays readable.
                 if ($c -eq $envBox) { continue }
-                $c.BorderStyle = 'FixedSingle'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text; Add-FocusMark $c
+                $c.BorderStyle = 'Fixed3D'; $c.BackColor = $Theme.Input; $c.ForeColor = $Theme.Text; Add-FocusMark $c
             }
-            'NumericUpDown' { $c.BorderStyle = 'FixedSingle'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
-            'CheckBox' { $c.FlatStyle = 'Flat'; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
-            'RadioButton' { $c.FlatStyle = 'Flat'; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
+            'NumericUpDown' { $c.BorderStyle = 'Fixed3D'; $c.BackColor = $Theme.Input; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
+            'CheckBox' { $c.FlatStyle = 'Standard'; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
+            'RadioButton' { $c.FlatStyle = 'Standard'; $c.ForeColor = $Theme.Text; Add-FocusMark $c }
             'Button' {
                 if ($c.Parent -ne $sidebar -and $c.Parent -ne $footLeft -and $c.Parent -ne $footRight) {
-                    $c.FlatStyle = 'Flat'
+                    $c.FlatStyle = 'Standard'
                     $c.BackColor = $Theme.Field
                     $c.ForeColor = $Theme.Text
-                    $c.FlatAppearance.BorderColor = $Theme.Border
-                    $c.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
                 }
                 Add-FocusMark $c
             }
-            'DataGridView' { Add-FocusMark $c }
+            'DataGridView' { Set-ClassicGrid $c; Add-FocusMark $c }
         }
         if ($c.Controls.Count -gt 0) { Set-Skin $c }
+    }
+}
+# A table in the classic colours: white cells, navy selection, grey raised headers.
+function Set-ClassicGrid($g) {
+    $g.EnableHeadersVisualStyles = $false
+    $g.BackgroundColor = $Theme.Back
+    $g.GridColor = [System.Drawing.Color]::FromArgb(128, 128, 128)
+    $g.BorderStyle = 'Fixed3D'
+    $g.DefaultCellStyle.BackColor = $Theme.Input
+    $g.DefaultCellStyle.ForeColor = $Theme.Text
+    $g.DefaultCellStyle.SelectionBackColor = $Theme.Accent
+    $g.DefaultCellStyle.SelectionForeColor = [System.Drawing.Color]::White
+    $g.ColumnHeadersDefaultCellStyle.BackColor = $Theme.Field
+    $g.ColumnHeadersDefaultCellStyle.ForeColor = $Theme.Text
+    $g.RowHeadersDefaultCellStyle.BackColor = $Theme.Field
+    $g.ColumnHeadersBorderStyle = 'Raised'
+    $g.RowHeadersBorderStyle = 'Raised'
+}
+# The last word on colours, run once everything is made (and on each dialog): whatever is typed or picked
+# in is white with black text, whatever else is grey; nothing keeps the dark look's colours.
+function Set-Classic($parent) {
+    foreach ($c in $parent.Controls) {
+        $kind = $c.GetType().Name
+        if ($kind -in 'ComboBox', 'TextBox', 'NumericUpDown', 'ListBox', 'CheckedListBox', 'RichTextBox', 'ListView', 'TreeView') {
+            $c.BackColor = $Theme.Input; $c.ForeColor = $Theme.Text
+        } elseif ($kind -eq 'DataGridView') { Set-ClassicGrid $c }
+        elseif ($kind -in 'Panel', 'FlowLayoutPanel', 'TableLayoutPanel', 'TabPage', 'GroupBox', 'SplitContainer', 'UserControl') {
+            if ($c.BackColor.A -eq 255 -and $c.BackColor.GetBrightness() -lt 0.5 -and $c.BackgroundImage -eq $null) { $c.BackColor = $Theme.Back }
+            if ($c.ForeColor.GetBrightness() -gt 0.6) { $c.ForeColor = $Theme.Text }
+        } elseif ($kind -in 'Label', 'LinkLabel', 'CheckBox', 'RadioButton') {
+            $navy = $c.BackColor.ToArgb() -eq $Theme.Accent.ToArgb()
+            if (-not $navy -and $c.ForeColor.GetBrightness() -gt 0.6) { $c.ForeColor = $Theme.Text }
+            if ($c.BackColor.A -eq 255 -and $c.BackColor.GetBrightness() -lt 0.5 -and -not $navy) { $c.BackColor = [System.Drawing.Color]::Transparent }
+            if ($kind -eq 'LinkLabel') { $c.LinkColor = [System.Drawing.Color]::FromArgb(0, 0, 255); $c.ActiveLinkColor = [System.Drawing.Color]::Red; $c.VisitedLinkColor = [System.Drawing.Color]::FromArgb(128, 0, 128) }
+        } elseif ($kind -eq 'Button') {
+            $navy = $c.BackColor.ToArgb() -eq $Theme.Accent.ToArgb()
+            if (-not $navy) { $c.BackColor = $Theme.Field; if ($c.ForeColor.GetBrightness() -gt 0.6) { $c.ForeColor = $Theme.Text } }
+            if ($c.FlatStyle -eq 'Flat') { $c.FlatStyle = 'Standard' }
+        }
+        if ($c.Controls.Count -gt 0 -and $kind -notin 'DataGridView', 'ComboBox', 'NumericUpDown') { Set-Classic $c }
     }
 }
 
@@ -4350,7 +4379,7 @@ $lp = New-Object System.Windows.Forms.ComboBox
 $lp.DropDownStyle = 'DropDownList'
 $lp.Size = New-Object System.Drawing.Size(190, 24)
 $lp.Margin = New-Object System.Windows.Forms.Padding(2, 8, 4, 0)
-$lp.FlatStyle = 'Flat'
+$lp.FlatStyle = 'Standard'
 $lp.BackColor = $Theme.Field
 $lp.ForeColor = $Theme.Text
 $footLeft.Controls.Add($lp)
@@ -4436,14 +4465,14 @@ function Show-PresetManager {
     $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $f.ClientSize = New-Object System.Drawing.Size(720, 470)
     $f.BackColor = $Theme.Back; $f.ForeColor = $Theme.Text
-    $f.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+    $f.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10)
     $intro = New-Object System.Windows.Forms.Label
     $intro.Text = 'A preset holds every setting at once: the launcher''s options, the game''s settings (F10) and your keys. Load one, save yours, or export it to a file to share (and import one someone shared).'
     $intro.Location = New-Object System.Drawing.Point(16, 12); $intro.Size = New-Object System.Drawing.Size(690, 44); $intro.ForeColor = $Theme.Muted
     $f.Controls.Add($intro)
     $list = New-Object System.Windows.Forms.ListBox
     $list.Location = New-Object System.Drawing.Point(16, 62); $list.Size = New-Object System.Drawing.Size(420, 330)
-    $list.BackColor = $Theme.Field; $list.ForeColor = $Theme.Text; $list.BorderStyle = 'FixedSingle'
+    $list.BackColor = $Theme.Field; $list.ForeColor = $Theme.Text; $list.BorderStyle = 'Fixed3D'
     $f.Controls.Add($list)
     $info = New-Object System.Windows.Forms.Label
     $info.Location = New-Object System.Drawing.Point(16, 400); $info.Size = New-Object System.Drawing.Size(690, 58); $info.ForeColor = $Theme.Muted
@@ -4460,7 +4489,7 @@ function Show-PresetManager {
         param([string]$text, [scriptblock]$click)
         $b = New-Object System.Windows.Forms.Button
         $b.Text = $text; $b.Location = New-Object System.Drawing.Point(452, $script:pmY); $b.Size = New-Object System.Drawing.Size(252, 36)
-        $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = $Theme.Border; $b.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
+        $b.FlatStyle = 'Standard'; $b.FlatAppearance.BorderColor = $Theme.Border; $b.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
         $b.BackColor = $Theme.Field; $b.ForeColor = $Theme.Text
         $b.Add_Click($click)
         $f.Controls.Add($b); $script:pmY += 42
@@ -4538,7 +4567,7 @@ function Show-PresetManager {
         $rSel.Add_CheckedChanged({ foreach ($c in $cGame, $cLaunch, $cKeys) { $c.Enabled = -not $rSel.Checked } })
         $ok = New-Object System.Windows.Forms.Button; $ok.Text = 'Export...'; $ok.Location = New-Object System.Drawing.Point(230, 196); $ok.Size = New-Object System.Drawing.Size(110, 34); $ok.DialogResult = 'OK'
         $no = New-Object System.Windows.Forms.Button; $no.Text = 'Cancel'; $no.Location = New-Object System.Drawing.Point(346, 196); $no.Size = New-Object System.Drawing.Size(100, 34); $no.DialogResult = 'Cancel'
-        foreach ($b in $ok, $no) { $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = $Theme.Border; $b.BackColor = $Theme.Field; $b.ForeColor = $Theme.Text }
+        foreach ($b in $ok, $no) { $b.FlatStyle = 'Standard'; $b.FlatAppearance.BorderColor = $Theme.Border; $b.BackColor = $Theme.Field; $b.ForeColor = $Theme.Text }
         $q.Controls.AddRange(@($rNow, $rSel, $cGame, $cLaunch, $cKeys, $ok, $no)); $q.AcceptButton = $ok; $q.CancelButton = $no
         if ($q.ShowDialog($f) -ne 'OK') { return }
         if ($rNow.Checked -and -not ($cGame.Checked -or $cLaunch.Checked -or $cKeys.Checked)) { $info.Text = 'Nothing to export: tick at least one part.'; return }
@@ -4555,7 +4584,7 @@ function Show-PresetManager {
     $script:pmY = 418
     $close = New-Object System.Windows.Forms.Button
     $close.Text = 'Close'; $close.Location = New-Object System.Drawing.Point(604, 424); $close.Size = New-Object System.Drawing.Size(100, 34); $close.DialogResult = 'Cancel'
-    $close.FlatStyle = 'Flat'; $close.FlatAppearance.BorderColor = $Theme.Border; $close.BackColor = $Theme.Field; $close.ForeColor = $Theme.Text
+    $close.FlatStyle = 'Standard'; $close.FlatAppearance.BorderColor = $Theme.Border; $close.BackColor = $Theme.Field; $close.ForeColor = $Theme.Text
     $f.Controls.Add($close); $f.CancelButton = $close
     $info.Size = New-Object System.Drawing.Size(580, 58)
     $list.Add_SelectedIndexChanged({
@@ -4892,7 +4921,7 @@ $wizard.Controls.Add($wzTitle)
 $wzBody = New-Object System.Windows.Forms.Label
 $wzBody.Location = New-Object System.Drawing.Point(42, 68)
 $wzBody.Size = New-Object System.Drawing.Size(1000, 78)
-$wzBody.Font = New-Object System.Drawing.Font('Segoe UI', 10.5)
+$wzBody.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10.5)
 $wzBody.ForeColor = $Theme.Muted
 # (No & shortcuts in the text: "Custom Radio & Spotify" lost its &.)
 $wzBody.UseMnemonic = $false
@@ -4908,12 +4937,12 @@ function New-WizardButton($parent, [string]$text, [int]$x, [int]$y, [int]$w, [sc
     $b.Text = $text
     $b.Location = New-Object System.Drawing.Point($x, $y)
     $b.Size = New-Object System.Drawing.Size($w, $(if ($big) { 60 } else { 38 }))
-    $b.FlatStyle = 'Flat'
+    $b.FlatStyle = 'Standard'
     $b.FlatAppearance.BorderColor = $Theme.Border
     $b.FlatAppearance.MouseOverBackColor = $Theme.FieldHover
     $b.BackColor = $Theme.Field
     $b.ForeColor = $Theme.Text
-    if ($big) { $b.Font = New-Object System.Drawing.Font('Segoe UI', 11); $b.TextAlign = 'MiddleLeft'; $b.Padding = New-Object System.Windows.Forms.Padding(14, 0, 0, 0) }
+    if ($big) { $b.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 11); $b.TextAlign = 'MiddleLeft'; $b.Padding = New-Object System.Windows.Forms.Padding(14, 0, 0, 0) }
     $b.Add_Click($click)
     Add-FocusMark $b
     $parent.Controls.Add($b)
@@ -5027,12 +5056,12 @@ function Show-DebugOptions {
     $d.StartPosition = 'CenterParent'
     $d.BackColor = $Theme.Back; $d.ForeColor = $Theme.Text
     $d.FormBorderStyle = 'Sizable'; $d.MaximizeBox = $true; $d.MinimizeBox = $false
-    $d.Font = New-Object System.Drawing.Font('Segoe UI', [single](9 * $fr))
+    $d.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](9 * $fr))
     $m = & $px 16
     $warn = New-Object System.Windows.Forms.Label
     $warn.Text = 'Do not change these unless you have been asked to, to debug a problem (in an issue, a changelog or by a developer). They can make the game slower, unstable, or show broken graphics. Leave every one at Default otherwise.'
-    $warn.ForeColor = [System.Drawing.Color]::FromArgb(255, 80, 80)
-    $warn.Font = New-Object System.Drawing.Font('Segoe UI', [single](10 * $fr), [System.Drawing.FontStyle]::Bold)
+    $warn.ForeColor = [System.Drawing.Color]::FromArgb(170, 0, 0)
+    $warn.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](10 * $fr), [System.Drawing.FontStyle]::Bold)
     $warn.Location = New-Object System.Drawing.Point($m, $m)
     $warn.Anchor = 'Top, Left, Right'
     $d.Controls.Add($warn)
@@ -5047,15 +5076,15 @@ function Show-DebugOptions {
     $bh = & $px 34
     $ok = New-Object System.Windows.Forms.Button
     $ok.Text = 'Save'; $ok.Size = New-Object System.Drawing.Size((& $px 110), $bh)
-    $ok.FlatStyle = 'Flat'; $ok.BackColor = $Theme.Accent; $ok.ForeColor = [System.Drawing.Color]::White
+    $ok.FlatStyle = 'Standard'; $ok.BackColor = $Theme.Accent; $ok.ForeColor = [System.Drawing.Color]::White
     $ok.DialogResult = 'OK'; $ok.Anchor = 'Bottom, Right'
     $cancel = New-Object System.Windows.Forms.Button
     $cancel.Text = 'Cancel'; $cancel.Size = New-Object System.Drawing.Size((& $px 110), $bh)
-    $cancel.FlatStyle = 'Flat'; $cancel.BackColor = $Theme.Field; $cancel.ForeColor = $Theme.Text
+    $cancel.FlatStyle = 'Standard'; $cancel.BackColor = $Theme.Field; $cancel.ForeColor = $Theme.Text
     $cancel.DialogResult = 'Cancel'; $cancel.Anchor = 'Bottom, Right'
     $reset = New-Object System.Windows.Forms.Button
     $reset.Text = 'All to Default'; $reset.Size = New-Object System.Drawing.Size((& $px 150), $bh)
-    $reset.FlatStyle = 'Flat'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text
+    $reset.FlatStyle = 'Standard'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text
     $reset.Anchor = 'Bottom, Left'
     $d.Controls.AddRange(@($ok, $cancel, $reset))
     # The frame: the warning measured at the window's width, the list between it and the buttons.
@@ -5085,8 +5114,8 @@ function Show-DebugOptions {
         if ($o.Values.Count -gt 0 -and $o.Values[0] -is [string]) { $o.Values = @(, [object[]]@($o.Values)) }
     }
     $boxes = @{}
-    $nameFont = New-Object System.Drawing.Font('Segoe UI', [single](9.5 * $fr), [System.Drawing.FontStyle]::Bold)
-    $aboutFont = New-Object System.Drawing.Font('Segoe UI', [single](9 * $fr))
+    $nameFont = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](9.5 * $fr), [System.Drawing.FontStyle]::Bold)
+    $aboutFont = New-Object System.Drawing.Font('Microsoft Sans Serif', [single](9 * $fr))
     $fill = {
         $list.SuspendLayout()
         $scroll = $list.VerticalScroll.Value
@@ -5102,7 +5131,7 @@ function Show-DebugOptions {
             $box = $boxes[$o.Var]
             if (-not $box) {
                 $box = New-Object System.Windows.Forms.ComboBox
-                $box.DropDownStyle = 'DropDownList'; $box.FlatStyle = 'Flat'; $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Text
+                $box.DropDownStyle = 'DropDownList'; $box.FlatStyle = 'Standard'; $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Text
                 $box.Font = $aboutFont
                 [void]$box.Items.Add('Default (as the release ships)')
                 # The label; the variable and its value beside it only when short enough to read.
@@ -5279,7 +5308,7 @@ $wzText = @{
 $wzJump = New-Object System.Windows.Forms.ComboBox
 $wzJump.DropDownStyle = 'DropDownList'
 $wzJump.Location = New-Object System.Drawing.Point(350, 636); $wzJump.Size = New-Object System.Drawing.Size(380, 26)
-$wzJump.FlatStyle = 'Flat'; $wzJump.BackColor = $Theme.Field; $wzJump.ForeColor = $Theme.Text
+$wzJump.FlatStyle = 'Standard'; $wzJump.BackColor = $Theme.Field; $wzJump.ForeColor = $Theme.Text
 $wzJump.MaxDropDownItems = 20
 $script:wzJumping = $false
 foreach ($id in $wzOrder) { [void]$wzJump.Items.Add(('{0}. {1}' -f ([array]::IndexOf($wzOrder, $id) + 1), (T $wzText[$id][0]))) }
@@ -5409,12 +5438,12 @@ $kbRows = @(
 )
 $kbUnit = 40
 $wzKeyCaps = [System.Collections.Generic.List[object]]::new()
-$capFont = New-Object System.Drawing.Font('Segoe UI Semibold', 8)
-$doFont = New-Object System.Drawing.Font('Segoe UI', 6.5)
+$capFont = New-Object System.Drawing.Font('Microsoft Sans Serif', 8, [System.Drawing.FontStyle]::Bold)
+$doFont = New-Object System.Drawing.Font('Microsoft Sans Serif', 6.5)
 function New-KeyCap([string]$label, [string]$name, [int]$x, [int]$y, [int]$w, [int]$h) {
     $b = New-Object System.Windows.Forms.Label
     $b.Location = New-Object System.Drawing.Point($x, $y); $b.Size = New-Object System.Drawing.Size($w, $h)
-    $b.BorderStyle = 'FixedSingle'; $b.TextAlign = 'TopLeft'; $b.Padding = New-Object System.Windows.Forms.Padding(1)
+    $b.BorderStyle = 'Fixed3D'; $b.TextAlign = 'TopLeft'; $b.Padding = New-Object System.Windows.Forms.Padding(1)
     $b.Font = $doFont; $b.ForeColor = $Theme.Text; $b.BackColor = $Theme.Field
     $b.Tag = @($label, $name)
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -5661,7 +5690,7 @@ $wzMonitor = New-Object System.Windows.Forms.ComboBox
 $wzMonitor.DropDownStyle = 'DropDownList'
 $wzMonitor.Location = New-Object System.Drawing.Point(130, 2)
 $wzMonitor.Size = New-Object System.Drawing.Size(520, 26)
-$wzMonitor.FlatStyle = 'Flat'; $wzMonitor.BackColor = $Theme.Field; $wzMonitor.ForeColor = $Theme.Text
+$wzMonitor.FlatStyle = 'Standard'; $wzMonitor.BackColor = $Theme.Field; $wzMonitor.ForeColor = $Theme.Text
 foreach ($i in $choices['monitor'].Tag) { [void]$wzMonitor.Items.Add($i[0]) }
 $wzMonitor.Add_SelectedIndexChanged({ if ($wzMonitor.SelectedIndex -ge 0) { Set-ChoiceValue 'monitor' $choices['monitor'].Tag[$wzMonitor.SelectedIndex][1] } })
 Add-FocusMark $wzMonitor
@@ -5713,20 +5742,20 @@ $wzThreadsLabel = New-Object System.Windows.Forms.Label
 $wzThreadsLabel.Location = New-Object System.Drawing.Point(2, 52)
 $wzThreadsLabel.Size = New-Object System.Drawing.Size(1000, 26)
 $wzThreadsLabel.ForeColor = $Theme.Text
-$wzThreadsLabel.Font = New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)
+$wzThreadsLabel.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 11, [System.Drawing.FontStyle]::Bold)
 $p.Controls.Add($wzThreadsLabel)
 $wzThreadsWarn = New-Object System.Windows.Forms.Label
 $wzThreadsWarn.Location = New-Object System.Drawing.Point(2, 84)
 $wzThreadsWarn.Size = New-Object System.Drawing.Size(1000, 48)
-$wzThreadsWarn.ForeColor = [System.Drawing.Color]::FromArgb(255, 80, 80)
-$wzThreadsWarn.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+$wzThreadsWarn.ForeColor = [System.Drawing.Color]::FromArgb(170, 0, 0)
+$wzThreadsWarn.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10, [System.Drawing.FontStyle]::Bold)
 $p.Controls.Add($wzThreadsWarn)
 # The slider's number as Shader build threads (`compile_threads`); every thread in red, with the warning.
 function Update-WizardThreads {
     $n = $wzThreads.Value
     $all = $n -ge $wzThreadsMax
     $wzThreadsLabel.Text = "$n of $wzThreadsMax threads$(if ($n -eq [Math]::Max(1, $wzThreadsMax - 2)) { ' (default)' })"
-    $wzThreadsLabel.ForeColor = if ($all) { [System.Drawing.Color]::FromArgb(255, 80, 80) } else { $Theme.Text }
+    $wzThreadsLabel.ForeColor = if ($all) { [System.Drawing.Color]::FromArgb(170, 0, 0) } else { $Theme.Text }
     $wzThreadsWarn.Text = if ($all) { 'May affect system responsiveness, or crash if CPU cooling is not sufficient. Use at your own risk.' } else { '' }
     if ($script:wzAt -eq 'threads') { Set-ChoiceValue 'compile_threads' ([string]$n) }
 }
@@ -5927,7 +5956,7 @@ foreach ($sp in @(, @('opt', 'hdr_tonemap', 'Tone mapping')) + $hdrSliderSpecs) 
         $c = New-Object System.Windows.Forms.ComboBox
         $c.DropDownStyle = 'DropDownList'
         $c.Location = New-Object System.Drawing.Point(240, ($wy + 2)); $c.Size = New-Object System.Drawing.Size(360, 26)
-        $c.FlatStyle = 'Flat'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
+        $c.FlatStyle = 'Standard'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
         foreach ($i in $src.Tag) { [void]$c.Items.Add($i[0]) }
         $c.Tag = @($sp[0], $sp[1])
         $c.Add_SelectionChangeCommitted({
@@ -5950,12 +5979,12 @@ foreach ($sp in @(, @('opt', 'hdr_tonemap', 'Tone mapping')) + $hdrSliderSpecs) 
     # The number, to read and to type (Enter, or leaving the box, takes it).
     $box = New-Object System.Windows.Forms.TextBox
     $box.Location = New-Object System.Drawing.Point(452, ($wy + 4)); $box.Size = New-Object System.Drawing.Size(58, 24)
-    $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Heading; $box.BorderStyle = 'FixedSingle'; $box.TextAlign = 'Right'
+    $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Heading; $box.BorderStyle = 'Fixed3D'; $box.TextAlign = 'Right'
     $note = New-Object System.Windows.Forms.Label
     $note.Location = New-Object System.Drawing.Point(512, ($wy + 7)); $note.Size = New-Object System.Drawing.Size(56, 22); $note.ForeColor = $Theme.Muted
     $reset = New-Object System.Windows.Forms.Button
     $reset.Text = [string][char]0x21BA; $reset.Location = New-Object System.Drawing.Point(568, ($wy + 3)); $reset.Size = New-Object System.Drawing.Size(32, 26)
-    $reset.FlatStyle = 'Flat'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text; $reset.FlatAppearance.BorderColor = $Theme.Border
+    $reset.FlatStyle = 'Standard'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text; $reset.FlatAppearance.BorderColor = $Theme.Border
     $s = [pscustomobject]@{ Src = $sp[0]; Key = $sp[1]; Min = [double]$sp[3]; Max = [double]$sp[4]; Step = [double]$sp[5]; Dec = [int]$sp[6]; Default = [string]$sp[7]; DefaultAt = [double]$sp[8]; Unit = [string]$sp[9]; Bar = $bar; Box = $box; Note = $note; Shown = '' }
     $bar.Tag = $s; $reset.Tag = $s; $box.Tag = $s
     $tips.SetToolTip($reset, "$($sp[2]): back to the default")
@@ -5987,7 +6016,7 @@ foreach ($sp in @(, @('opt', 'hdr_tonemap', 'Tone mapping')) + $hdrSliderSpecs) 
 $wzHdrShot = New-Object System.Windows.Forms.ComboBox
 $wzHdrShot.DropDownStyle = 'DropDownList'
 $wzHdrShot.Location = New-Object System.Drawing.Point(640, 0); $wzHdrShot.Size = New-Object System.Drawing.Size(250, 26)
-$wzHdrShot.FlatStyle = 'Flat'; $wzHdrShot.BackColor = $Theme.Field; $wzHdrShot.ForeColor = $Theme.Text
+$wzHdrShot.FlatStyle = 'Standard'; $wzHdrShot.BackColor = $Theme.Field; $wzHdrShot.ForeColor = $Theme.Text
 $p.Controls.Add($wzHdrShot)
 $wzHdrRefreshBtn = New-WizardButton $p 'Refresh' 896 0 76 { Update-HdrShotList; Update-HdrPreview }
 $wzHdrRefreshBtn.Height = 26
@@ -6321,7 +6350,7 @@ $wzRtHead = New-Object System.Windows.Forms.Label
 $wzRtHead.Text = 'Ray tracing: kept whatever the quality level'
 # (Under the texture distance slider, 12 Dec: at the top they lay over it.)
 $wzRtHead.Location = New-Object System.Drawing.Point(560, 92); $wzRtHead.AutoSize = $true
-$wzRtHead.ForeColor = $Theme.Text; $wzRtHead.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10)
+$wzRtHead.ForeColor = $Theme.Text; $wzRtHead.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10, [System.Drawing.FontStyle]::Bold)
 $p.Controls.Add($wzRtHead)
 $wzRtUltra = New-Object System.Windows.Forms.CheckBox
 $wzRtUltra.Text = 'Experimental ray tracing (Ultra''s clean upgrades on the High tier)'
@@ -6361,7 +6390,7 @@ foreach ($k in $rtKeys) {
     $c.DropDownStyle = 'DropDownList'
     # (224 wide: with the scrollbar the list is 530, and 244 made it scroll sideways and cut the lists off.)
     $c.Location = New-Object System.Drawing.Point(276, $ry); $c.Size = New-Object System.Drawing.Size(224, 26)
-    $c.FlatStyle = 'Flat'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
+    $c.FlatStyle = 'Standard'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
     $c.Tag = $k
     $c.Add_SelectionChangeCommitted({
         $from = $gameChoices[$this.Tag]
@@ -6448,7 +6477,7 @@ $p.Controls.Add($wzAtlasIcon)
 $wzAtlasLink = New-Object System.Windows.Forms.LinkLabel
 $wzAtlasLink.Text = 'Experimental Texture & GPU-Wait Switches'
 $wzAtlasLink.Location = New-Object System.Drawing.Point(54, 2); $wzAtlasLink.AutoSize = $true
-$wzAtlasLink.Font = New-Object System.Drawing.Font('Segoe UI Semibold', 10)
+$wzAtlasLink.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10, [System.Drawing.FontStyle]::Bold)
 $wzAtlasLink.LinkColor = $Theme.Text; $wzAtlasLink.ActiveLinkColor = $Theme.Accent; $wzAtlasLink.VisitedLinkColor = $Theme.Text
 
 $tips.SetToolTip($wzAtlasLink, $atlasUrl)
@@ -6470,7 +6499,7 @@ $atlasParts = @(
     @('LARP_UPLOAD_POOL', 'Loom: reuse upload buffers (new, untested)', '1', 'Upload buffers for copies are kept and reused instead of made each time. The first try (10 Dec) smeared textures; fixed since, not yet proven.')
 )
 $wzAtlasChecks = @()
-$aboutFont = New-Object System.Drawing.Font('Segoe UI', 8.5)
+$aboutFont = New-Object System.Drawing.Font('Microsoft Sans Serif', 8.5)
 # Where each sits: the Mid-Layer's three on the left (its order's list under the first), Loom's six on the right.
 # Loom's are spaced by their text's lines (one or two), as an even step left uneven gaps (seen 10 Dec).
 $atlasAt = @(@(0, 56), @(0, 152), @(0, 214), @(560, 56), @(560, 120), @(560, 170), @(560, 220), @(560, 284), @(560, 334))
@@ -6495,7 +6524,7 @@ foreach ($a in $atlasParts) {
 }
 # The Mid-Layer's order, under its box: budget v2 (the package's default), by place, or the hybrid.
 $wzAtlasOrder = New-Object System.Windows.Forms.ComboBox
-$wzAtlasOrder.DropDownStyle = 'DropDownList'; $wzAtlasOrder.FlatStyle = 'Flat'; $wzAtlasOrder.BackColor = $Theme.Field; $wzAtlasOrder.ForeColor = $Theme.Text
+$wzAtlasOrder.DropDownStyle = 'DropDownList'; $wzAtlasOrder.FlatStyle = 'Standard'; $wzAtlasOrder.BackColor = $Theme.Field; $wzAtlasOrder.ForeColor = $Theme.Text
 $wzAtlasOrder.Location = New-Object System.Drawing.Point(20, 114); $wzAtlasOrder.Size = New-Object System.Drawing.Size(502, 26)
 $atlasOrders = @(@('Mid-Layer order: budget v2 (age and distance; the package''s default)', 'atlas'), @('Mid-Layer order: by place (far first, near last)', 'place'), @('Mid-Layer order: hybrid (the oldest not near you)', 'hybrid'))
 foreach ($o in $atlasOrders) { [void]$wzAtlasOrder.Items.Add($o[0]) }
@@ -6572,7 +6601,7 @@ $wzDuSkip = New-WizardButton $p 'Not now (frame generation by FSR or Skodar inst
 $wzDuNote = New-Object System.Windows.Forms.Label
 $wzDuNote.Location = New-Object System.Drawing.Point(0, 222); $wzDuNote.Size = New-Object System.Drawing.Size(760, 90)
 $wzDuNote.ForeColor = $Theme.Muted; $wzDuNote.BackColor = $Theme.Back
-$wzDuNote.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+$wzDuNote.Font = New-Object System.Drawing.Font('Microsoft Sans Serif', 10)
 $p.Controls.Add($wzDuNote)
 
 # DLSS 5 (optional): where its model comes from (the community's Discord: not shipped) and adding it; then, once
@@ -6612,7 +6641,7 @@ foreach ($sp in @(@('dlss_nr', 'DLSS 5 (known to be buggy)'), @('dlss_nr_build',
     $c = New-Object System.Windows.Forms.ComboBox
     $c.DropDownStyle = 'DropDownList'
     $c.Location = New-Object System.Drawing.Point(240, ($wzNrY + 2)); $c.Size = New-Object System.Drawing.Size(360, 26)
-    $c.FlatStyle = 'Flat'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
+    $c.FlatStyle = 'Standard'; $c.BackColor = $Theme.Field; $c.ForeColor = $Theme.Text
     foreach ($i in $choices[$sp[0]].Tag) { [void]$c.Items.Add($i[0]) }
     $c.Tag = $sp[0]
     $c.Add_SelectionChangeCommitted({ Set-ChoiceValue $this.Tag $choices[$this.Tag].Tag[$this.SelectedIndex][1] })
@@ -6633,12 +6662,12 @@ foreach ($sp in @(@('dlss_nr_intensity', 'Intensity (how much of the model''s pi
     $bar.BackColor = $Theme.Back
     $box = New-Object System.Windows.Forms.TextBox
     $box.Location = New-Object System.Drawing.Point(540, ($wzNrY + 4)); $box.Size = New-Object System.Drawing.Size(58, 24)
-    $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Heading; $box.BorderStyle = 'FixedSingle'; $box.TextAlign = 'Right'
+    $box.BackColor = $Theme.Field; $box.ForeColor = $Theme.Heading; $box.BorderStyle = 'Fixed3D'; $box.TextAlign = 'Right'
     $note = New-Object System.Windows.Forms.Label
     $note.Location = New-Object System.Drawing.Point(602, ($wzNrY + 7)); $note.Size = New-Object System.Drawing.Size(70, 22); $note.ForeColor = $Theme.Muted
     $reset = New-Object System.Windows.Forms.Button
     $reset.Text = [string][char]0x21BA; $reset.Location = New-Object System.Drawing.Point(676, ($wzNrY + 3)); $reset.Size = New-Object System.Drawing.Size(32, 26)
-    $reset.FlatStyle = 'Flat'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text; $reset.FlatAppearance.BorderColor = $Theme.Border
+    $reset.FlatStyle = 'Standard'; $reset.BackColor = $Theme.Field; $reset.ForeColor = $Theme.Text; $reset.FlatAppearance.BorderColor = $Theme.Border
     $row = [pscustomobject]@{ Kind = 'num'; Key = $sp[0]; Default = $sp[2]; Bar = $bar; Box = $box; Note = $note }
     $bar.Tag = $row; $box.Tag = $row; $reset.Tag = $row
     $tips.SetToolTip($reset, "$($sp[1]): back to the default ($($sp[2]))")
@@ -6699,7 +6728,7 @@ $wzPlay = New-WizardButton $p 'Play' 0 0 360 { Start-Game (Get-Choice '_console'
 $wzDebug = New-WizardButton $p 'Debugging options (A/B)...' 0 372 260 { Show-DebugOptions }
 $wzDebugNote = New-Object System.Windows.Forms.Label
 $wzDebugNote.Text = 'Only when asked to, to debug a problem.'
-$wzDebugNote.ForeColor = [System.Drawing.Color]::FromArgb(255, 80, 80)
+$wzDebugNote.ForeColor = [System.Drawing.Color]::FromArgb(170, 0, 0)
 $wzDebugNote.Location = New-Object System.Drawing.Point(272, 380); $wzDebugNote.AutoSize = $true
 $p.Controls.Add($wzDebugNote)
 $wzPlay.Font = New-DisplayFont 16
@@ -7030,6 +7059,13 @@ function Set-SeeThrough($parent) {
 }
 Set-SeeThrough $wizard
 Set-Skin $tabs
+Set-Classic $form
+foreach ($pg in $tabs.TabPages) {
+    $pg.Add_Paint({ param($s, $e) try { Draw-SectionFrames $s $e.Graphics } catch { } })
+    $pg.Add_Scroll({ $this.Invalidate() })
+    $pg.Add_MouseWheel({ $this.Invalidate() })
+    $pg.Add_Layout({ $this.Invalidate() })
+}
 # Every control above the labels on its page (a note that wraps longer than its room does not cover a
 # list or a button placed below it).
 function Lift-Controls($parent) {

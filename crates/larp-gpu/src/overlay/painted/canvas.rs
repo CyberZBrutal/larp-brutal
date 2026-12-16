@@ -33,8 +33,9 @@ impl Face {
     /// The name Windows knows it by, and gives back.
     fn name(self) -> &'static str {
         match self {
-            Face::Plain => "Verdana",
-            Face::Names => "Bahnschrift SemiBold Condensed",
+            // larp-brutal: the classic dialogs' face.
+            Face::Plain => "Microsoft Sans Serif",
+            Face::Names => "Microsoft Sans Serif",
         }
     }
 }

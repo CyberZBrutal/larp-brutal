@@ -295,23 +295,34 @@ impl Look {
     }
 }
 
-const BACKGROUND: [u8; 3] = [16, 18, 24];
-const BORDER: [u8; 3] = [58, 74, 102];
-const TITLE_BAND: [u8; 3] = [26, 32, 46];
-const SELECTED_BAND: [u8; 3] = [36, 54, 86];
-const RULE: [u8; 3] = [46, 54, 70];
-const MARK: [u8; 3] = [238, 241, 246];
+// larp-brutal: the classic Windows (9x) look. A grey window with a raised 3-D edge, a navy title bar
+// running to blue, the row the cursor is on in navy with white text, black text on the grey, etched lines.
+const BACKGROUND: [u8; 3] = [192, 192, 192];
+const EDGE_LIGHT: [u8; 3] = [255, 255, 255];
+const EDGE_SOFT: [u8; 3] = [223, 223, 223];
+const EDGE_SHADOW: [u8; 3] = [128, 128, 128];
+const EDGE_DARK: [u8; 3] = [0, 0, 0];
+const TITLE_FROM: [u8; 3] = [0, 0, 128];
+const TITLE_TO: [u8; 3] = [16, 132, 208];
+const SELECTED_BAND: [u8; 3] = [0, 0, 128];
+const ON_BAND: [u8; 3] = [255, 255, 255];
+const RULE: [u8; 3] = [128, 128, 128];
+const MARK: [u8; 3] = [0, 0, 0];
 
 fn tone(tone: Tone) -> [u8; 3] {
     match tone {
-        Tone::Heading => [238, 241, 246],
-        Tone::Text => [214, 220, 230],
-        Tone::Dim => [128, 138, 152],
-        Tone::Value => [146, 210, 255],
-        Tone::Fixed => [228, 182, 100],
-        Tone::Now => [132, 204, 148],
-        Tone::Later => [212, 170, 112],
-        Tone::Rgb(colour) => colour,
+        Tone::Heading => [0, 0, 0],
+        Tone::Text => [0, 0, 0],
+        Tone::Dim => [80, 80, 80],
+        Tone::Value => [0, 0, 128],
+        Tone::Fixed => [128, 0, 0],
+        Tone::Now => [0, 100, 0],
+        Tone::Later => [128, 72, 0],
+        // A colour of the caller's, darkened where it would be faint on the grey.
+        Tone::Rgb([r, g, b]) => {
+            let light = (u32::from(r) * 299 + u32::from(g) * 587 + u32::from(b) * 114) / 1000;
+            if light > 140 { [r / 2, g / 2, b / 2] } else { [r, g, b] }
+        }
     }
 }
 
@@ -379,25 +390,45 @@ fn raster(panel: &Panel, look: Look) -> Picture {
             }
         }
     };
-    if look.border {
-        fill(0, 0, width, one, BORDER);
-        fill(0, height - one, width, height, BORDER);
-        fill(0, 0, one, height, BORDER);
-        fill(width - one, 0, width, height, BORDER);
+    // The raised edge, on every panel: light on the top and left, dark on the bottom and right, two
+    // lines each.
+    {
+        let two = 2 * one;
+        fill(0, 0, width, one, EDGE_SOFT);
+        fill(0, 0, one, height, EDGE_SOFT);
+        fill(one, one, width - one, two, EDGE_LIGHT);
+        fill(one, one, two, height - one, EDGE_LIGHT);
+        fill(one, height - two, width - one, height - one, EDGE_SHADOW);
+        fill(width - two, one, width - one, height - one, EDGE_SHADOW);
+        fill(0, height - one, width, height, EDGE_DARK);
+        fill(width - one, 0, width, height, EDGE_DARK);
     }
     let mut y = top(panel, &look);
     // Text, drawn once the bands are down: column, top before scaling, the
     // glyphs' size (1, or 2 for a head row's first span), text, colour.
     let mut texts: Vec<(u32, u32, u32, &str, [u8; 3])> = Vec::new();
+    let two = 2 * one;
     for row in &panel.rows {
         let rh = row_height(&row.band, &look);
         let (y0, y1) = (px(y), px(y + rh));
         match &row.band {
-            Band::Title => fill(one, y0, width - one, y1, TITLE_BAND),
+            Band::Title => {
+                // Navy running to blue across, inside the edge.
+                let (x0, x1) = (two + one, width - two - one);
+                let span = (x1 - x0).max(1);
+                for x in x0..x1 {
+                    let t = (x - x0) as f32 / span as f32;
+                    let c: [u8; 3] = std::array::from_fn(|n| {
+                        (f32::from(TITLE_FROM[n]) + (f32::from(TITLE_TO[n]) - f32::from(TITLE_FROM[n])) * t).round() as u8
+                    });
+                    fill(x, y0 + two, x + 1, y1, c);
+                }
+            }
             Band::Selected => fill(px(look.margin / 2), y0, width - px(look.margin / 2), y1, SELECTED_BAND),
             Band::Rule => {
                 let line = px(y + rh / 2);
                 fill(px(look.margin), line, width - px(look.margin), line + one, RULE);
+                fill(px(look.margin), line + one, width - px(look.margin), line + two, EDGE_LIGHT);
             }
             Band::Bars(bars) => {
                 // A baseline, and the bars standing on it in slots of three
@@ -447,7 +478,8 @@ fn raster(panel: &Panel, look: Look) -> Picture {
                 (true, _) => (1, first + 14),
                 (false, _) => (1, first),
             };
-            texts.push((u32::from(span.column), at, big, span.text.as_str(), tone(span.tone)));
+            let on_band = matches!(row.band, Band::Title | Band::Selected);
+            texts.push((u32::from(span.column), at, big, span.text.as_str(), if on_band { ON_BAND } else { tone(span.tone) }));
         }
         y += rh;
     }
@@ -1239,6 +1271,35 @@ mod tests {
             band: Band::Plain,
             spans: spans.iter().map(|&(column, text)| Span { column, text: text.into(), tone: Tone::Text }).collect(),
         }
+    }
+
+    #[test]
+    #[ignore = "writes a picture; run by hand with LARP_OVERLAY_PREVIEW set to a .ppm path"]
+    fn write_classic_menu_preview() {
+        let Some(path) = std::env::var_os("LARP_OVERLAY_PREVIEW") else { return };
+        let sp = |column: u16, text: &str, tone: Tone| Span { column, text: text.into(), tone };
+        let r = |band: Band, spans: Vec<Span>| Row { band, spans };
+        let panel = Panel {
+            columns: 46,
+            rows: vec![
+                r(Band::Title, vec![sp(0, "larp-brutal settings", Tone::Heading)]),
+                r(Band::Plain, vec![sp(0, "Upscaler", Tone::Text), sp(30, "DLSS", Tone::Value)]),
+                r(Band::Selected, vec![sp(0, "Quality", Tone::Text), sp(30, "Performance", Tone::Value)]),
+                r(Band::Plain, vec![sp(0, "Frame generation", Tone::Text), sp(30, "2x", Tone::Value)]),
+                r(Band::Plain, vec![sp(0, "DLSS 5 (F3)", Tone::Text), sp(30, "On", Tone::Now)]),
+                r(Band::Rule, vec![]),
+                r(Band::Plain, vec![sp(0, "Ray tracing", Tone::Text), sp(30, "Crisp", Tone::Later)]),
+                r(Band::Plain, vec![sp(0, "Changes apply after restart", Tone::Dim)]),
+                r(Band::Meter { parts: vec![(30000, [40, 90, 200]), (12000, [200, 120, 40])], mark: Some(50000), thick: 6 }, vec![]),
+                r(Band::Plain, vec![sp(0, "F10 close  Enter change", Tone::Dim)]),
+            ],
+        };
+        let pic = super::raster(&panel, super::Look::menu(2));
+        let mut out = format!("P6\n{} {}\n255\n", pic.width, pic.height).into_bytes();
+        for p in &pic.pixels {
+            out.extend_from_slice(p);
+        }
+        std::fs::write(path, out).unwrap();
     }
 
     fn columns(row: &Row) -> Vec<u16> {
