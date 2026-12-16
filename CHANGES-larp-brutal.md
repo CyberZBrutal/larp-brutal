@@ -17,3 +17,13 @@ Ported pieces name the VODKA commit they come from.
   Runtimes are not in this repository: RTX 50 needs NVIDIA's signed `nvngx_dlssnr.dll` in `bin\dlss\`;
   RTX 20/30/40 need the hash-pinned openNR `nvngx_dlssnr.dll` (SHA-256 cdfa6c1e…) in `bin\dlss-nr-compat\` (the same files VODKA's launcher installs).
   Measured on an RTX 4090 / i9-14900K at 4K, DLSS Performance + FG 2x: off 55.4 fps (1% low 49.5); model 50% 49.6 (45.5); model 100% 41.5 (20.7).
+- Launcher (packaging/frontier-launcher), larp-brutal's own look: graphite, toxic green and hazard amber in place of
+  larp-more-better's sunset palette; a new icon ("B" over a hazard stripe), header and window title.
+- Launcher: Setup tab "Download DLSS 5 (745 MB)" fetches the pinned archive VODKA's launcher uses
+  (ShyVortex/dlss-unlocked NR-v0.10.11, SHA-256 ccdaeed7…), checks it and both DLLs by SHA-256 and puts them in
+  bin\dlss (signed, RTX 50) and bin\dlss-nr-compat (openNR, RTX 20/30/40).
+- Launcher: the NVIDIA tab's DLSS 5 section now drives the working `neural_rendering` and `neural_rendering_scale`
+  (larp-more-better's rows, which its larp.exe never read, are kept hidden for its presets); a Game tab section for
+  crowd density, traffic density and the Rain Fix. pt-BR labels for them.
+- `larp settings-template` prints the default settings file; bin\settings-template.ini regenerated from it, so the
+  launcher lists the new options before the game's first start.

@@ -1114,6 +1114,12 @@ mod layer_tests {
     }
 }
 
+/// The settings file as the game writes it at its first start: every
+/// option at default with its comments (`larp settings-template`).
+pub fn default_file_text() -> String {
+    file::default_text()
+}
+
 /// The console chosen in the settings menu for the next start: true for
 /// Series S, false for Series X, none if not chosen.
 pub fn chosen_console(settings: &Path) -> Option<bool> {

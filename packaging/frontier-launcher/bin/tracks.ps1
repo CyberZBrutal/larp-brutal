@@ -1,6 +1,6 @@
 # Multi-track remote downloads are disabled on this package.
 
-$TrackNames = @{ rc = 'larp experimental'; experimental = 'larp experimental' }
+$TrackNames = @{ rc = 'larp-brutal'; experimental = 'larp-brutal (dev builds)' }
 $RollbackKeep = 0
 
 function Get-BuildTrack([string]$version) { 'rc' }

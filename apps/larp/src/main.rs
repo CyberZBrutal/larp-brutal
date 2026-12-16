@@ -448,6 +448,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    #[command(about = "Print the settings file the game writes at its first start (bin\\settings-template.ini)")]
+    SettingsTemplate,
 }
 
 #[derive(Subcommand)]
@@ -677,6 +679,10 @@ fn main() -> Result<()> {
         }
         #[cfg(windows)]
         Command::Precompile(args) => precompile::run(&args),
+        Command::SettingsTemplate => {
+            print!("{}", larp_hle::settings::default_file_text());
+            Ok(())
+        }
         Command::SettingsSchema { json } => {
             if json {
                 print_settings_schema()

@@ -73,28 +73,35 @@ function Set-DarkScroll($control) {
 # the game's setting; no artwork of the game's), and the title bar in the launcher's purple (Windows 11's caption
 # colour, DWMWA_CAPTION_COLOR 35, its text DWMWA_TEXT_COLOR 36; Windows 10 keeps its own bar).
 function New-LauncherIcon {
+    # larp-brutal's mark: a graphite tile, a hazard-striped foot and a green "B".
     $bmp = New-Object System.Drawing.Bitmap(64, 64)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'
+    $g.TextRenderingHint = 'AntiAliasGridFit'
     $g.Clear([System.Drawing.Color]::Transparent)
     $box = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $r = 14; $box.AddArc(0, 0, $r, $r, 180, 90); $box.AddArc(63 - $r, 0, $r, $r, 270, 90); $box.AddArc(63 - $r, 63 - $r, $r, $r, 0, 90); $box.AddArc(0, 63 - $r, $r, $r, 90, 90); $box.CloseFigure()
-    $sky = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 64, 64)), [System.Drawing.Color]::FromArgb(58, 18, 92), [System.Drawing.Color]::FromArgb(255, 70, 150), 90.0)
-    $g.FillPath($sky, $box)
+    $r = 12; $box.AddArc(0, 0, $r, $r, 180, 90); $box.AddArc(63 - $r, 0, $r, $r, 270, 90); $box.AddArc(63 - $r, 63 - $r, $r, $r, 0, 90); $box.AddArc(0, 63 - $r, $r, $r, 90, 90); $box.CloseFigure()
+    $steel = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(0, 0, 64, 64)), [System.Drawing.Color]::FromArgb(52, 57, 63), [System.Drawing.Color]::FromArgb(16, 17, 19), 90.0)
+    $g.FillPath($steel, $box)
     $g.SetClip($box)
-    $sun = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.Rectangle(14, 12, 36, 36)), [System.Drawing.Color]::FromArgb(255, 214, 92), [System.Drawing.Color]::FromArgb(255, 92, 120), 90.0)
-    $g.FillEllipse($sun, 14, 12, 36, 36)
-    $band = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 70, 150))
-    foreach ($y in 32, 37, 41, 44) { $g.FillRectangle($band, 12, $y, 40, [Math]::Max(1, ($y - 30) / 4)) }
-    $sea = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(40, 14, 70))
-    $g.FillRectangle($sea, 0, 46, 64, 18)
-    $dark = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(20, 6, 30))
-    $pen = New-Object System.Drawing.Pen($dark, 3.2); $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
-    $g.DrawBezier($pen, 46, 62, 47, 48, 44, 34, 40, 22)
-    foreach ($leaf in @(@(40,22, 30,16, 22,20, 18,28), @(40,22, 33,12, 26,8, 20,10), @(40,22, 46,12, 54,12, 60,18), @(40,22, 50,18, 58,24, 60,32), @(40,22, 40,12, 44,6, 50,4))) {
-        $lp = New-Object System.Drawing.Pen($dark, 2.6); $lp.StartCap = 'Round'; $lp.EndCap = 'Triangle'
-        $g.DrawBezier($lp, $leaf[0], $leaf[1], $leaf[2], $leaf[3], $leaf[4], $leaf[5], $leaf[6], $leaf[7]); $lp.Dispose()
+    $amber = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 196, 0))
+    $black = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(16, 17, 19))
+    $g.FillRectangle($amber, 0, 50, 64, 14)
+    for ($x = -14; $x -lt 70; $x += 12) {
+        $stripe = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $stripe.AddPolygon([System.Drawing.PointF[]]@((New-Object System.Drawing.PointF($x, 64)), (New-Object System.Drawing.PointF(($x + 6), 64)), (New-Object System.Drawing.PointF(($x + 20), 50)), (New-Object System.Drawing.PointF(($x + 14), 50))))
+        $g.FillPath($black, $stripe); $stripe.Dispose()
     }
+    $font = $null
+    foreach ($name in 'Bahnschrift SemiBold Condensed', 'Bahnschrift', 'Segoe UI Black') {
+        $f = New-Object System.Drawing.Font($name, 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+        if ($f.Name -eq $name) { $font = $f; break }
+        $f.Dispose()
+    }
+    if (-not $font) { $font = New-Object System.Drawing.Font('Segoe UI', 34, [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel) }
+    $green = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(36, 214, 110))
+    $fmt = New-Object System.Drawing.StringFormat; $fmt.Alignment = 'Center'; $fmt.LineAlignment = 'Center'
+    $g.DrawString('B', $font, $green, (New-Object System.Drawing.RectangleF(0, -2, 64, 52)), $fmt)
     $g.Dispose()
     $h = $bmp.GetHicon()
     $icon = ([System.Drawing.Icon]::FromHandle($h)).Clone()
@@ -106,8 +113,8 @@ function Set-LarpWindow($window) {
     if ($script:launcherIcon) { $window.Icon = $script:launcherIcon }
     $window.Add_HandleCreated({
         try {
-            $caption = 0x601840   # COLORREF 0x00BBGGRR: RGB(64, 24, 96), the launcher's purple
-            $text = 0xF8F0FA
+            $caption = 0x1C1917   # COLORREF 0x00BBGGRR: RGB(23, 25, 28), larp-brutal's graphite
+            $text = 0xEAF0EC
             [void][LarpLauncher.Native]::DwmSetWindowAttribute($this.Handle, 35, [ref]$caption, 4)
             [void][LarpLauncher.Native]::DwmSetWindowAttribute($this.Handle, 36, [ref]$text, 4)
         } catch { }
@@ -138,22 +145,22 @@ public static bool Read(out State state) {
 }
 '@
 # The launcher's colours: dark panels, one accent for what has focus and what is chosen.
-# Dusk neon palette: deep plum, neon pink, sunset orange, sea teal.
+# larp-brutal's own palette: graphite steel, toxic green for what is chosen, hazard amber for headings.
 $Theme = @{
-    Back       = [System.Drawing.Color]::FromArgb(16, 10, 24)
-    Panel      = [System.Drawing.Color]::FromArgb(27, 16, 38)
-    Field      = [System.Drawing.Color]::FromArgb(40, 25, 55)
-    FieldHover = [System.Drawing.Color]::FromArgb(62, 37, 82)
-    Focus      = [System.Drawing.Color]::FromArgb(118, 30, 96)
-    Border     = [System.Drawing.Color]::FromArgb(88, 56, 110)
-    Text       = [System.Drawing.Color]::FromArgb(250, 240, 248)
-    Muted      = [System.Drawing.Color]::FromArgb(196, 170, 206)
-    Heading    = [System.Drawing.Color]::FromArgb(255, 150, 92)
-    Accent     = [System.Drawing.Color]::FromArgb(255, 46, 140)
-    AccentHover = [System.Drawing.Color]::FromArgb(255, 102, 172)
-    AccentDim  = [System.Drawing.Color]::FromArgb(104, 28, 86)
-    Warn       = [System.Drawing.Color]::FromArgb(255, 108, 96)
-    Good       = [System.Drawing.Color]::FromArgb(64, 222, 200)
+    Back       = [System.Drawing.Color]::FromArgb(13, 14, 16)
+    Panel      = [System.Drawing.Color]::FromArgb(23, 25, 28)
+    Field      = [System.Drawing.Color]::FromArgb(35, 38, 42)
+    FieldHover = [System.Drawing.Color]::FromArgb(50, 55, 61)
+    Focus      = [System.Drawing.Color]::FromArgb(22, 96, 56)
+    Border     = [System.Drawing.Color]::FromArgb(70, 76, 84)
+    Text       = [System.Drawing.Color]::FromArgb(236, 240, 234)
+    Muted      = [System.Drawing.Color]::FromArgb(158, 168, 162)
+    Heading    = [System.Drawing.Color]::FromArgb(255, 196, 0)
+    Accent     = [System.Drawing.Color]::FromArgb(18, 158, 76)
+    AccentHover = [System.Drawing.Color]::FromArgb(36, 190, 100)
+    AccentDim  = [System.Drawing.Color]::FromArgb(16, 72, 42)
+    Warn       = [System.Drawing.Color]::FromArgb(255, 96, 72)
+    Good       = [System.Drawing.Color]::FromArgb(96, 214, 255)
 }
 # The display face: Bahnschrift's condensed cut (Windows' own, close to the game's titles), else Segoe UI.
 function New-DisplayFont([float]$size) {
@@ -435,7 +442,7 @@ function Invoke-L10n($root) {
 }
 $form = New-Object System.Windows.Forms.Form
 Set-LarpWindow $form
-$form.Text = 'larp Launcher'
+$form.Text = 'larp-brutal Launcher'
 $form.StartPosition = 'Manual'
 # (A restart in place, -At x,y: the shared launcher switching track or version.)
 $script:atPoint = if ($At -match '^(-?\d+),(-?\d+)$') { New-Object System.Drawing.Point([int]$Matches[1], [int]$Matches[2]) } else { $null }
@@ -464,23 +471,33 @@ $header = New-Object System.Windows.Forms.Panel
 $header.Dock = 'Top'
 $header.Height = 56
 $header.BackColor = $Theme.Panel
-# A sunset across the header, as the game's art has it: night plum on the left, through neon pink, to orange.
+# larp-brutal's header: graphite into deep green, a hazard stripe along its foot.
 $header.Add_Paint({
     param($s, $e)
     $r = $s.ClientRectangle
     if ($r.Width -lt 2 -or $r.Height -lt 2) { return }
     $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush($r, [System.Drawing.Color]::Black, [System.Drawing.Color]::Black, 0.0)
     $blend = New-Object System.Drawing.Drawing2D.ColorBlend(4)
-    $blend.Colors = @([System.Drawing.Color]::FromArgb(27, 16, 38), [System.Drawing.Color]::FromArgb(58, 18, 74), [System.Drawing.Color]::FromArgb(196, 30, 118), [System.Drawing.Color]::FromArgb(255, 128, 64))
-    $blend.Positions = @(0.0, 0.35, 0.78, 1.0)
+    $blend.Colors = @([System.Drawing.Color]::FromArgb(23, 25, 28), [System.Drawing.Color]::FromArgb(28, 31, 35), [System.Drawing.Color]::FromArgb(14, 64, 38), [System.Drawing.Color]::FromArgb(10, 110, 56))
+    $blend.Positions = @(0.0, 0.45, 0.85, 1.0)
     $brush.InterpolationColors = $blend
     $e.Graphics.FillRectangle($brush, $r)
     $brush.Dispose()
+    $e.Graphics.SmoothingMode = 'AntiAlias'
+    $foot = 5
+    $amber = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 196, 0))
+    $black = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(16, 17, 19))
+    $e.Graphics.FillRectangle($amber, 0, ($r.Height - $foot), $r.Width, $foot)
+    for ($x = -10; $x -lt $r.Width + 10; $x += 18) {
+        $pts = [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF($x, $r.Height)), (New-Object System.Drawing.PointF(($x + 9), $r.Height)), (New-Object System.Drawing.PointF(($x + 9 + $foot), ($r.Height - $foot))), (New-Object System.Drawing.PointF(($x + $foot), ($r.Height - $foot))))
+        $e.Graphics.FillPolygon($black, $pts)
+    }
+    $amber.Dispose(); $black.Dispose()
 })
 $header.Add_Resize({ $this.Invalidate() })
 $form.Controls.Add($header)
 $brand = New-Object System.Windows.Forms.Label
-$brand.Text = 'larp'
+$brand.Text = 'larp-brutal'
 $brand.AutoSize = $true
 $brand.BackColor = [System.Drawing.Color]::Transparent
 $brand.Location = New-Object System.Drawing.Point(18, 10)
@@ -489,7 +506,7 @@ $brand.ForeColor = $Theme.Text
 $header.Controls.Add($brand)
 $headerInfo = New-Object System.Windows.Forms.Label
 $headerInfo.AutoSize = $true
-$headerInfo.Location = New-Object System.Drawing.Point(214, 21)
+$headerInfo.Location = New-Object System.Drawing.Point(190, 21)
 $headerInfo.ForeColor = $Theme.Muted
 $headerInfo.BackColor = [System.Drawing.Color]::Transparent
 $headerInfo.Text = "$gpu" + $(if ($driver) { "   driver $driver" } else { '' }) + "   $monitor" + $(if ($refresh) { " at $refresh Hz" } else { '' })
@@ -512,13 +529,13 @@ $footRight.Width = 330
 $footRight.FlowDirection = 'RightToLeft'
 $footRight.WrapContents = $false
 # Saved or not: on the header's right (the footer's buttons left it no room: "Save / d at / 192", seen 10 Dec),
-# dark on the header's orange end.
+# light on the header's green end.
 $saveState = New-Object System.Windows.Forms.Label
 $saveState.Dock = 'Right'; $saveState.Width = 300
 $saveState.TextAlign = 'MiddleRight'
 $saveState.Padding = New-Object System.Windows.Forms.Padding(0, 0, 18, 0)
 $saveState.BackColor = [System.Drawing.Color]::Transparent
-$saveState.ForeColor = [System.Drawing.Color]::FromArgb(40, 14, 40)
+$saveState.ForeColor = $Theme.Text
 $saveState.Text = 'Changes are saved as you make them.'
 $header.Controls.Add($saveState)
 $footer.Controls.Add($footLeft)
@@ -871,7 +888,7 @@ function New-ReleaseCard($parent, [string]$track, [int]$x, [int]$y, [int]$w, [in
     $d.Size = New-Object System.Drawing.Size(($w - 230), ($h - 34))
     $d.ForeColor = $Theme.Text
     $d.AutoEllipsis = $true   # a long install path ran out of the card: "...", the whole on pointing
-    if (-not (Test-UpdateApiConfigured)) { $d.Text = 'Auto-updates disabled; check GitHub releases (existing shader cache is preserved).' }
+    if (-not (Test-UpdateApiConfigured)) { $d.Text = 'No auto-updates yet: new builds at github.com/CyberZBrutal/larp-brutal/releases (the shader cache is kept).' }
     $c.Controls.Add($d)
     $b = New-Object System.Windows.Forms.Button
     $b.Location = New-Object System.Drawing.Point(($w - 212), 4)
@@ -1177,8 +1194,7 @@ $bStream = Add-Step 'streamline' 'NVIDIA Streamline (DLSS frame generation)' 'Do
 $bHeap = Add-Step 'heap' 'NVIDIA shader heap (stops Device Removed)' 'Set shader heap (admin)'
 $bPref = Add-Step 'pref' 'Windows graphics preference for larp.exe' 'Use high-performance GPU'
 $bHags = Add-Step 'hags' 'Hardware-accelerated GPU scheduling' 'Open graphics settings'
-$bNr = Add-Step 'nr' 'DLSS 5 model (not included)' 'Add DLSS 5 model...'
-$bNr.Visible = $false
+$bNr = Add-Step 'nr' 'DLSS 5 Neural Rendering files' 'Download DLSS 5 (745 MB)'
 $bDlssVer = Add-Step 'dlssver' 'DLSS and Streamline versions (installed)' 'View versions...'
 $bDlssVer.Add_Click({ Show-DlssVersions; $status['dlssver'].Text = Get-DlssVersionsText })
 $bVise = Add-Step 'plugins' 'Optional plugins (mods\ folder)' 'Open mods folder'
@@ -1243,11 +1259,10 @@ function Update-Status {
     $hags = Get-HagsStatus
     $status['hags'].Text = $hags.StatusText
     $bHags.Enabled = -not ($hags.Enabled -and $hags.Explicit)
-    $nrHave = @('standard', 'fp16') | Where-Object {
-        $d = Join-Path $Bin "dlssnr\$_"
-        (Test-Path -LiteralPath (Join-Path $d 'nvngx_dlssnr.dll')) -or @(Get-ChildItem -LiteralPath $d -Filter *.rar -ErrorAction SilentlyContinue).Count
-    }
-    $status['nr'].Text = if ($nrHave) { "Added: $($nrHave -join ', ') (Picture tab turns it on)" } else { 'Not added: the newest and the patched build for RTX 20, 30 and 40 can be added locally (Add DLSS 5 model...)' }
+    $nrState = Get-BrutalNrState
+    $status['nr'].Text = if ($nrState -eq 'both') { 'Installed: bin\dlss (RTX 50) and bin\dlss-nr-compat (RTX 20/30/40). Turn it on in the NVIDIA tab or F10.' } elseif ($nrState) { "Partly installed ($nrState): download again" } elseif ($isNvidia) { 'Not installed. Downloads the same pinned files VODKA uses (checked by SHA-256).' } else { 'NVIDIA RTX cards only' }
+    $bNr.Enabled = $isNvidia -and $nrState -ne 'both'
+    if (Get-Command Update-NrFilesNote -ErrorAction SilentlyContinue) { Update-NrFilesNote }
     if ($status.Contains('dlssver')) { $status['dlssver'].Text = if ($isNvidia) { Get-DlssVersionsText } else { 'NVIDIA cards only' } }
     $status['plugins'].Text = 'Place optional .dll / .asi plugins in mods\ or bin\mods\.'
     $tabs.TabPages[0].Text = if ($dir -and (Test-GameDir $dir)) { 'Setup' } else { 'Setup (!)' }
@@ -1520,7 +1535,69 @@ function Test-DlssNrBuild([string]$build) {
     $d = Join-Path $Bin "dlssnr\$build"
     (Test-Path -LiteralPath (Join-Path $d 'nvngx_dlssnr.dll'))
 }
-$bNr.Add_Click({ if (Show-DlssNrDiscord) { [void](Add-DlssNrModel) } })
+# ---- larp-brutal: DLSS 5 Neural Rendering runtimes ----
+# The archive VODKA's launcher installs them from (skuza-oss/vodka launcher/src-tauri/src/runtimes.rs): the
+# NVIDIA-signed model for RTX 50 goes to bin\dlss (where NGX looks), the unsigned openNR FP16 build for RTX
+# 20/30/40 to bin\dlss-nr-compat (never on NGX's path). Every file is checked by its SHA-256 before it is used;
+# larp.exe checks the openNR build's hash again before it loads it.
+$brutalNrZip = @{
+    Url = 'https://github.com/ShyVortex/dlss-unlocked/releases/download/NR-v0.10.11/dlss-unlocked-standalone-NR-v0.10.11.zip'
+    Sha = 'CCDAEED76F8A1CF4247909B11635B79AA23A727012A7BAF867C8B4796F7488E4'
+    Size = 745405590
+}
+$brutalNrFiles = @(
+    @{ Member = 'OptiScaler/streamline/nvngx_dlssnr.dll'; Dir = 'dlss'; Sha = '2BC19BC09A7B89DD44F73E2AC0108FCC586E2154BDD0830F242F4F040E28789F'; What = 'signed model (RTX 50)' },
+    @{ Member = 'nvngx_dlssnr.dll'; Dir = 'dlss-nr-compat'; Sha = 'CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED'; What = 'openNR FP16 build (RTX 20/30/40)' }
+)
+# 'both', the one folder present, or $null (by presence; the hashes were checked when they were put there).
+function Get-BrutalNrState {
+    $have = @($brutalNrFiles | Where-Object { Test-Path -LiteralPath (Join-Path (Join-Path $Bin $_.Dir) 'nvngx_dlssnr.dll') } | ForEach-Object { $_.Dir })
+    if ($have.Count -eq $brutalNrFiles.Count) { 'both' } elseif ($have.Count) { $have -join ', ' } else { $null }
+}
+function Install-BrutalNr {
+    $ask = [System.Windows.Forms.MessageBox]::Show("Download DLSS 5 Neural Rendering (745 MB) from github.com/ShyVortex/dlss-unlocked?`r`n`r`nThe same pinned files VODKA installs: NVIDIA's signed model (RTX 50) and the unsigned openNR build (RTX 20/30/40). Each is checked by SHA-256 before it is put in bin\.", 'DLSS 5', 'OKCancel', 'Question')
+    if ($ask -ne 'OK') { return $false }
+    $dir = Join-Path $Root 'downloads'
+    $zip = Join-Path $dir 'dlss-unlocked-standalone-NR-v0.10.11.zip'
+    $ok = $false
+    try {
+        if (-not ((Test-Path -LiteralPath $zip) -and (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $brutalNrZip.Sha)) {
+            if (-not (Save-GraphicsModsDownload $brutalNrZip.Url $zip 'DLSS 5 (745 MB)')) { return $false }
+        }
+        Set-SaveState 'DLSS 5: checking the download...'
+        [System.Windows.Forms.Application]::DoEvents()
+        if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $brutalNrZip.Sha) {
+            Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+            throw 'the download is not the pinned archive (SHA-256 mismatch); it was deleted'
+        }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            foreach ($f in $brutalNrFiles) {
+                $entry = $archive.GetEntry($f.Member)
+                if (-not $entry) { throw "$($f.Member) is not in the archive" }
+                $to = Join-Path $Bin $f.Dir
+                New-Item -ItemType Directory -Force $to | Out-Null
+                $part = Join-Path $to 'nvngx_dlssnr.dll.part'
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $part, $true)
+                if ((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $f.Sha) {
+                    Remove-Item -LiteralPath $part -Force
+                    throw "the $($f.What) does not match its pinned SHA-256"
+                }
+                Move-Item -LiteralPath $part (Join-Path $to 'nvngx_dlssnr.dll') -Force
+                $out.AppendText("DLSS 5: $($f.What) installed in bin\$($f.Dir)`r`n")
+            }
+        } finally { $archive.Dispose() }
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
+        Set-SaveState 'DLSS 5 installed: turn it on in the NVIDIA tab or F10.'
+        $ok = $true
+    } catch {
+        $out.AppendText("DLSS 5: not installed: $($_.Exception.Message)`r`n")
+        Set-SaveState "DLSS 5 not installed: $($_.Exception.Message)" $true
+    } finally { Update-Status }
+    $ok
+}
+$bNr.Add_Click({ [void](Install-BrutalNr) })
 $bVise.Add_Click({ Install-PluginBundleFromZip })
 function Install-PluginBundleFromZip { [void][System.Windows.Forms.MessageBox]::Show('Place optional .dll / .asi plugins in the mods\ folder.', 'Plugins') }
 
@@ -2174,6 +2251,11 @@ Add-Heading 'Owned add-ons (opt-in)'
 $ownedAddons = Add-Choice 'owned_addons' 'Additional store IDs' @(, @('None', 'none')) 'none' 'Optional comma-separated store product IDs for LARP_OWNED (e.g. 9EXAMPLE0001); None or empty for none. Only activates content already in your game files.'
 $ownedAddons.DropDownStyle = 'DropDown'
 if ((Get-Choice 'owned_addons') -notmatch '^(none|[a-z0-9]+(,[a-z0-9]+)*)$') { Reset-EditableChoice $ownedAddons 'none' }
+$script:y += 8
+Add-Heading 'larp-brutal: streets and weather'
+Add-RowChoice 'crowd_density' 'Pedestrians on the streets, live (also in F10). Below 100% eases the CPU in busy places. From VODKA.'
+Add-RowChoice 'traffic_density' 'Cars on the road and parked, live (also in F10). Below 100% eases the CPU while driving. From VODKA.'
+Add-RowChoice 'rain_fix' 'Fixes rain that will not start or stop (missions and cutscenes keep their own). Live in F10. From VODKA.'
 
 # ================= In-game (F10) =================
 # The game's settings as F10 shows them, read from data\<title_id>\settings.ini: the upscaler and its modes,
@@ -2183,6 +2265,7 @@ $notSaved = @('resolution', 'borderless', 'vehicle_camera', 'vram_limit', 'profi
 # The HDR tone mapping rows are the Display tab's, shown once HDR is on.
 $hdrRowKeys = @('hdr_tonemap', 'hdr_peak_nits', 'hdr_game_nits', 'hdr_dither', 'hdr_vignette', 'hdr_black_floor', 'hdr_exposure', 'hdr_highlights', 'hdr_shadows', 'hdr_contrast', 'hdr_saturation', 'hdr_highlight_saturation', 'hdr_blowout', 'hdr_hue_correction', 'hdr_grade_strength', 'hdr_white_clip', 'hdr_gamma_correction', 'hdr_hue_processor', 'hdr_per_channel')
 $notHere = @('resolution', 'borderless', 'vehicle_camera', 'vram_limit', 'profile_quality', 'language',
+    'crowd_density', 'traffic_density', 'rain_fix', 'neural_rendering', 'neural_rendering_scale',
     'upscaler', 'upscaler_mode', 'upscaler_sharpening', 'texture_bias', 'frame_generation', 'frame_generator', 'rr_mode', 'rr_preset', 'reflex', 'antilag2') + $hdrRowKeys
 $visualDir = Join-Path $presetDir 'launcher'
 $presetRows = @('quality_preset', 'rt_preset')
@@ -2710,7 +2793,28 @@ Start-Column 570
 $script:y = $top
 $dlssNoteY = $script:y
 Start-Group
-Add-Heading 'DLSS 5: 3D-Guided Neural Rendering (known to be buggy: leave it off)'
+Add-Heading 'DLSS 5: Neural Rendering (experimental)'
+Add-RowChoice 'neural_rendering' 'Runs NVIDIA''s DLSS 5 model on the finished picture, before frame generation (so generated frames get it too). Needs DLSS as the upscaler and the DLSS 5 files (Setup tab). Also live in F10. From VODKA.'
+Add-RowChoice 'neural_rendering_scale' 'The model''s working size. Measured on an RTX 4090 at 4K (DLSS Performance, FG 2x): 50% costs about 6 fps and keeps the 1% low steady; 100% costs about 14 fps and stutters.'
+$nrFilesNote = Add-Label '' $script:y ($script:col + 10) 540 $true 36
+$nrFilesNote.ForeColor = $Theme.Warn
+$script:y += 40
+$dlss5Group = Stop-Group
+$dlss5OffNote = Add-Label 'DLSS 5 neural rendering: its options show once the upscaler is DLSS or DLSS Ray Reconstruction (Upscaler, left).' $dlssNoteY 580 540 $true 36
+function Update-NrFilesNote {
+    $nrFilesNote.Text = if ((Get-BrutalNrState) -eq 'both') { '' } else { 'The DLSS 5 files are not installed: Setup tab, Download DLSS 5.' }
+}
+Update-NrFilesNote
+# Shown while the upscaler is DLSS (or not yet known: the game has not written its settings file).
+function Update-Dlss5Group {
+    $on = -not $gameChoices.Contains('upscaler') -or (Get-GameChoice 'upscaler') -in 'dlss', 'dlss-rr'
+    Set-GroupVisible $dlss5Group $on; $dlss5OffNote.Visible = -not $on
+}
+if ($gameChoices.Contains('upscaler')) { $gameChoices['upscaler'].Add_SelectedIndexChanged({ Update-Dlss5Group }) }
+Update-Dlss5Group
+# larp-more-better's DLSS 5 rows (no backend in its larp.exe): kept, hidden, for its presets and wizard.
+$oldNrY = $script:y
+Start-Group
 Add-Choice 'dlss_nr' 'Neural rendering' @(@('Off (recommended)', 'off'), @('On (known to be buggy)', 'on')) 'off' 'Known to be buggy under larp: try it only to test, and report what you see. NVIDIA''s DLSS 5 model re-lights and re-shades each frame after DLSS (photoreal lighting and materials). Needs DLSS (or DLAA) as the upscaler in F10 and the model added on the Setup tab. RTX 50 by NVIDIA''s word; the FP16 build is for older RTX cards. Costs a lot of GPU time; untested in larp.' | Out-Null
 Add-Choice 'dlss_nr_build' 'Model build' @(@('Standard (RTX 50)', 'standard'), @('Unlocked (FP16, RTX 20/30/40)', 'fp16')) 'standard' '' | Out-Null
 Add-Choice 'dlss_nr_intensity' 'Intensity' @(@('0.09 (default)', '0.09'), @('1.0 (full)', '1.0'), @('0.75', '0.75'), @('0.5', '0.5'), @('0.25', '0.25')) '0.09' 'How much of the model''s picture is shown over the game''s.' | Out-Null
@@ -2720,16 +2824,8 @@ Add-Choice 'dlss_nr_skin' 'Characters' @(@('0.18 (default)', '0.18'), @('0.5 (RT
 Add-Choice 'dlss_nr_automask' 'Auto mask' $onOff 'on' 'The model finds characters itself and treats them apart.' | Out-Null
 Add-Choice 'dlss_nr_model' 'Look' @(@('Model A', 'a'), @('Model B', 'b'), @('Model C (default)', 'c')) 'c' 'NVIDIA''s three appearance models (RTX Remix''s Model A to C).' | Out-Null
 Add-Choice 'dlss_nr_network' 'Network' @(@('B: lighter (RTX Remix''s)', 'b'), @('A: full', 'a')) 'b' 'The network size: B costs less GPU time.' | Out-Null
-$dlss5Group = Stop-Group
-$dlss5OffNote = Add-Label 'DLSS 5 neural rendering: its options show once the upscaler is DLSS or DLSS Ray Reconstruction (Upscaler, left).' $dlssNoteY 580 540 $true 36
-# Shown while the upscaler is DLSS (or not yet known: the game has not written its settings file).
-function Update-Dlss5Group {
-    $on = -not $gameChoices.Contains('upscaler') -or (Get-GameChoice 'upscaler') -in 'dlss', 'dlss-rr'
-    Set-GroupVisible $dlss5Group $on; $dlss5OffNote.Visible = -not $on
-}
-if ($gameChoices.Contains('upscaler')) { $gameChoices['upscaler'].Add_SelectedIndexChanged({ Update-Dlss5Group }) }
-Update-Dlss5Group
 Set-GroupVisible (Stop-Group) $false
+$script:y = $oldNrY
 
 Add-Choice 'nvapi_cvv' 'CPU-visible memory (RTX 20)' @(@('Off (default)', 'off'), @('On', 'on')) 'off' 'For cards without D3D12''s GPU upload heaps (RTX 20, or Windows 10 / before 11 24H2) with Resizable BAR on: larp writes some buffers straight into the card''s memory through NVIDIA''s driver (NVAPI). Nothing changes where the card already has those heaps. From bandaid.' | Out-Null
 
@@ -3753,7 +3849,7 @@ $form.Add_Activated({ Update-DeveloperModeNotice })
 # one write), the footer says when, and anything not yet written is written when the window closes.
 function Set-SaveState([string]$text, [bool]$bad = $false) {
     $saveState.Text = $text
-    $saveState.ForeColor = if ($bad) { [System.Drawing.Color]::FromArgb(120, 0, 0) } else { [System.Drawing.Color]::FromArgb(40, 14, 40) }
+    $saveState.ForeColor = if ($bad) { $Theme.Warn } else { $Theme.Text }
     $saveState.Font = New-Object System.Drawing.Font($saveState.Font, $(if ($bad) { [System.Drawing.FontStyle]::Bold } else { [System.Drawing.FontStyle]::Regular }))
 }
 function Write-LauncherState {

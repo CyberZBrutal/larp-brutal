@@ -525,5 +525,12 @@
  "Strongest (+24 dB)": "O mais forte (+24 dB)",
  "0 dB (the default)": "0 dB (padrão)",
  "DualSense (PlayStation controller): haptics, adaptive triggers, pad speaker, light bar, touchpad": "DualSense (controle PlayStation): resposta tátil, gatilhos adaptáveis, alto-falante do controle, barra de luz, touchpad",
- "The PlayStation controller's own features. Haptics, adaptive triggers, rumble, the light bar and the touchpad work by USB cable or Bluetooth; the pad speaker (phone calls, the police radio) needs the cable.": "Os recursos próprios do controle PlayStation. Resposta tátil, gatilhos adaptáveis, vibração, barra de luz e touchpad funcionam por cabo USB ou Bluetooth; o alto-falante do controle (chamadas, rádio da polícia) precisa do cabo."
+ "The PlayStation controller's own features. Haptics, adaptive triggers, rumble, the light bar and the touchpad work by USB cable or Bluetooth; the pad speaker (phone calls, the police radio) needs the cable.": "Os recursos próprios do controle PlayStation. Resposta tátil, gatilhos adaptáveis, vibração, barra de luz e touchpad funcionam por cabo USB ou Bluetooth; o alto-falante do controle (chamadas, rádio da polícia) precisa do cabo.",
+ "DLSS 5 Neural Rendering files": "Arquivos do DLSS 5 (Neural Rendering)",
+ "Download DLSS 5 (745 MB)": "Baixar DLSS 5 (745 MB)",
+ "larp-brutal: streets and weather": "larp-brutal: ruas e clima",
+ "Crowd density": "Densidade de pedestres",
+ "Traffic density": "Densidade de trânsito",
+ "Rain Fix override (F10)": "Correção da chuva (F10)",
+ "Neural Rendering resolution": "Resolução do Neural Rendering"
 }
