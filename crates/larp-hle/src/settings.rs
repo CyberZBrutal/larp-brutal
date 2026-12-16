@@ -708,7 +708,7 @@ pub fn env_value(s: &Setting, text: &str) -> Option<f64> {
             _ => None,
         },
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
-        Target::RainFix => None,
+        Target::RainFix | Target::NeuralRendering | Target::NeuralRenderingScale => None,
         Target::RayReconstruction => match text.trim().to_ascii_lowercase().as_str() {
             "0" | "off" | "false" | "no" => Some(0.0),
             "1" | "on" | "true" | "yes" => Some(1.0),
@@ -889,6 +889,8 @@ fn ours(target: Target, value: Option<f64>) {
         Target::CrowdDensity => crate::population::set_crowd(value.map(|v| v as f32)),
         Target::TrafficDensity => crate::population::set_traffic(value.map(|v| v as f32)),
         Target::RayReconstruction => larp_gpu::dlss::ask_ray_reconstruction(value.is_some_and(|v| v >= 0.5)),
+        Target::NeuralRendering => larp_gpu::dlss::nr::ask(value.map(|v| v != 0.0)),
+        Target::NeuralRenderingScale => larp_gpu::dlss::nr::ask_scale(value),
         Target::RainFix => RAIN_FIX.store(value.map_or(0, |v| if v == 0.0 { 1 } else { 2 }), Ordering::Relaxed),
         Target::Language => {
             const LANG_TAGS: [&str; 10] =
@@ -944,6 +946,7 @@ fn ours_status(target: Target) -> String {
         Target::TextureDetail => larp_gpu::cardmem::texture_drop_status(),
         Target::NvapiCvv => larp_gpu::nvapi::status(),
         Target::HdrTonemap { .. } => larp_gpu::tonemap::status(),
+        Target::NeuralRendering | Target::NeuralRenderingScale => larp_gpu::dlss::nr::status(),
         Target::CrowdDensity => crate::population::crowd_status(),
         Target::TrafficDensity => crate::population::traffic_status(),
         Target::RainFix if !RAIN_HOOK.load(Ordering::Relaxed) => {
@@ -1597,6 +1600,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::RainFix
+            | Target::NeuralRendering
+            | Target::NeuralRenderingScale
             | Target::RayReconstruction => None,
         }
     }
@@ -1652,6 +1657,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::RainFix
+            | Target::NeuralRendering
+            | Target::NeuralRenderingScale
             | Target::RayReconstruction => {}
         }
     }
