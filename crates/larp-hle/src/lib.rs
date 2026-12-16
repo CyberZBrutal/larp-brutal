@@ -30,6 +30,7 @@ macro_rules! assert_layout {
 
 pub mod crashguard;
 pub mod firstperson;
+pub mod population;
 pub mod rtultra;
 mod host;
 pub mod joinwake;

@@ -202,8 +202,36 @@ fn asked_for() -> u64 {
 /// Asks for an upscaler: [`OWN`], [`DLSS`] or [`FSR`]; `None` (or any other
 /// number) for the default. From any thread, taken at the title's frame
 /// reset (module comment).
+/// The menu's own upscaler choice, before the Ray Reconstruction switch (larp-brutal).
+static MENU_UPSCALER: AtomicU32 = AtomicU32::new(DEFAULT);
+/// The simple Ray Reconstruction switch (`ray_reconstruction`, as in VODKA): on, DLSS
+/// (chosen or the default) runs as DLSS Ray Reconstruction.
+static RR_SWITCH: AtomicBool = AtomicBool::new(false);
+
+/// The upscaler the menu asks for: [`OWN`], [`DLSS`], [`FSR`], [`DITTO`], [`XESS`] or
+/// [`DLSS_RR`]; `None` for the default. With the Ray Reconstruction switch on, DLSS is
+/// taken as [`DLSS_RR`].
 pub fn ask_upscaler(which: Option<u32>) {
+    MENU_UPSCALER.store(which.unwrap_or(DEFAULT), Relaxed);
+    apply_upscaler(which);
+}
+
+/// The simple Ray Reconstruction switch (larp-brutal, from VODKA's `ray_reconstruction`).
+pub fn ask_ray_reconstruction(on: bool) {
+    if RR_SWITCH.swap(on, Relaxed) != on {
+        let menu = MENU_UPSCALER.load(Relaxed);
+        apply_upscaler((menu != DEFAULT).then_some(menu));
+    }
+}
+
+/// Whether the simple Ray Reconstruction switch is on.
+pub fn ray_reconstruction_switch() -> bool {
+    RR_SWITCH.load(Relaxed)
+}
+
+fn apply_upscaler(which: Option<u32>) {
     let which = which.filter(|w| matches!(*w, OWN | DLSS | FSR | DITTO | XESS | DLSS_RR)).unwrap_or(DEFAULT);
+    let which = if RR_SWITCH.load(Relaxed) && matches!(which, DLSS | DEFAULT) { DLSS_RR } else { which };
     let prev = ASKED_UPSCALER.swap(which, Relaxed);
     if let Some(notice) = rr_toggle_notice(
         prev,
