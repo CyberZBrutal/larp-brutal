@@ -3,6 +3,16 @@
 Base: larp-more-better v0.6.2 (source a712fff), commit 24c51bc in this repository.
 Ported pieces name the VODKA commit they come from.
 
+## brutal-0.1.2
+- Frame generation 3x to 6x on RTX 40: Streamline holds these cards to 2x whatever the built-in MFG unlocker
+  patched (`numFramesToGenerateMax (1)`), so started at 3x or more on an RTX 40 with the built-in unlocker, frame
+  generation runs on larp's own NGX path, which reaches 6x. Measured at 4x on an RTX 4090 (4K, DLSS Performance):
+  about 190 presents a second from about 48 of the title's frames. A change from 2x to 3x+ in F10 takes the
+  next start. The periodic present line in the log now gives frame generation's presents, title frames and
+  generated frames a second.
+- Perf HUD Size (F10 > Controls & HUD, 50% to 100%): the perf HUD (F9) drawn smaller from its corner.
+- The expanded perf HUD shows the output size, the render size and the scale between them.
+
 ## brutal-0.1.1
 - Look: the classic Windows (9x) look across larp-brutal, plain and square, nothing animated.
   - Launcher: grey dialog faces, Microsoft Sans Serif, sunken white fields, raised buttons, a navy selected tab,
