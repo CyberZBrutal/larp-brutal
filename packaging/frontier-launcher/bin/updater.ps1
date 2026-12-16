@@ -2,7 +2,7 @@
 # releases can never overwrite the locally built PGO binary.
 
 $UpdateApi = ''
-$UpdateDisabledMessage = 'Auto-updates disabled; check GitHub releases.'
+$UpdateDisabledMessage = 'Auto-updates disabled; new versions at github.com/CyberZBrutal/larp-brutal/releases.'
 $HubDir = Join-Path $env:LOCALAPPDATA 'larp-epoch3-frontier'
 
 function Test-UpdateApiConfigured([string]$ApiUrl = $UpdateApi) {

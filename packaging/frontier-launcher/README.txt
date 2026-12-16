@@ -1,6 +1,15 @@
-larp-more-better v0.6.0
+larp-brutal brutal-0.1 (based on larp-more-better v0.6.2)
+https://github.com/CyberZBrutal/larp-brutal
 Windows x64 runtime for Xbox Series (GDK) titles
 ================================================
+
+What larp-brutal adds (see CHANGES-larp-brutal.md in the repository):
+- DLSS 5 Neural Rendering (experimental, off by default). Get its files from the
+  launcher's Setup tab ("Download DLSS 5"); F3 in play switches it on or off.
+- Crowd and traffic density, the Rain Fix and a simple Ray Reconstruction switch.
+- The launcher's own look. Start it with launcher.cmd.
+This package has no larp-znver5.exe: every CPU runs bin\larp.exe (x86-64-v3).
+No auto-updates: new versions are at github.com/CyberZBrutal/larp-brutal/releases.
 
 Use your own legally obtained title directory containing MicrosoftGame.config,
 the title executable and its data archives.
@@ -25,7 +34,7 @@ options. Disable via `system_checks = off` in options.ini.
 
 Quick Start
 -----------
-1. Open larp-launcher.exe, select your title folder, choose a hardware profile
+1. Open launcher.cmd, select your title folder, choose a hardware profile
    and click Play. PS5 Pro uses the monitor's native resolution, uncapped FPS
    and Balanced DLSS Ray Reconstruction. You can also use launcher.cmd.
 2. On NVIDIA GPUs, apply the shader heap profile once (nv-profile --mb 2048
