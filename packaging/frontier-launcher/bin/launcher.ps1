@@ -2794,7 +2794,7 @@ $script:y = $top
 $dlssNoteY = $script:y
 Start-Group
 Add-Heading 'DLSS 5: Neural Rendering (experimental)'
-Add-RowChoice 'neural_rendering' 'Runs NVIDIA''s DLSS 5 model on the finished picture, before frame generation (so generated frames get it too). Needs DLSS as the upscaler and the DLSS 5 files (Setup tab). Also live in F10. From VODKA.'
+Add-RowChoice 'neural_rendering' 'Runs NVIDIA''s DLSS 5 model on the finished picture, before frame generation (so generated frames get it too). Needs DLSS as the upscaler and the DLSS 5 files (Setup tab). F3 in play switches it on or off; also in F10. From VODKA.'
 Add-RowChoice 'neural_rendering_scale' 'The model''s working size. Measured on an RTX 4090 at 4K (DLSS Performance, FG 2x): 50% costs about 6 fps and keeps the 1% low steady; 100% costs about 14 fps and stutters.'
 $nrFilesNote = Add-Label '' $script:y ($script:col + 10) 540 $true 36
 $nrFilesNote.ForeColor = $Theme.Warn
@@ -3453,7 +3453,7 @@ function Add-RecordedKey([string]$name) {
     if ($have -notcontains $name) { $have += $name }
     $cell.Value = $have -join ', '
     $script:recordAdds = $true
-    $own = @{ F7 = 'is first person'; F9 = 'is the performance panel'; F10 = 'is larp''s menu' }
+    $own = @{ F3 = 'is DLSS 5 on / off'; F7 = 'is first person'; F9 = 'is the performance panel'; F10 = 'is larp''s menu' }
     $recordHint.Text = "$($rows[$row][1]): $($cell.Value)" + $(if ($own.ContainsKey($name)) { ". Note: $name $($own[$name]) too." } else { '' })
     $recordTimer.Stop(); $recordTimer.Start()
     $pad.Invalidate()
@@ -5389,6 +5389,7 @@ $p.Controls.Add($wzKeyWarn)
 
 # larp's own keys (not the game's; not changed here). F6 is the custom radio's.
 $larpKeys = [ordered]@{
+    'F3' = 'larp-brutal: DLSS 5 Neural Rendering on / off'
     'F4' = 'larp: optional plugin menu'
     'F6' = 'Custom radio: play / pause'
     'F7' = 'larp: first person on / off'
@@ -5442,7 +5443,7 @@ $wzKeyPanel.Controls.Add($mouseHead)
 
 # What a key cap shows under its name: a few short words (a cap is about 7 letters wide, and a longer word
 # broke in the middle: "Weapo / n slot 1"); the whole of it is in the key's tip.
-$larpCapText = @{ 'F6' = 'Radio'; 'F7' = '1st person'; 'F9' = 'Perf panel'; 'F10' = 'Menu'; 'F11' = 'HDR shot' }
+$larpCapText = @{ 'F3' = 'DLSS 5'; 'F6' = 'Radio'; 'F7' = '1st person'; 'F9' = 'Perf panel'; 'F10' = 'Menu'; 'F11' = 'HDR shot' }
 function Get-CapText([string]$what, [int]$width = 37) {
     $s = ($what -split ' / |; | \(| \[')[0].Trim()
     foreach ($r in @(@('^Weapon slot ', 'Weapon '), @('Weapon', 'Wpn'), @('vehicle', 'veh'), @('Vehicle', 'Veh'), @('previous', 'prev'), @('Previous', 'Prev'),
