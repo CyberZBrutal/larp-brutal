@@ -141,6 +141,8 @@ pub fn perf_status() -> PerfStatus {
         reflex_cap_fps: 118,
         vram_used_gb: 9.8,
         vram_total_gb: 31.4,
+        output_size: [3840, 2160],
+        render_size: [1920, 1080],
     }
 }
 

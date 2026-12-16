@@ -28,6 +28,9 @@ pub struct PerfStatus {
     pub reflex_cap_fps: u16,
     pub vram_used_gb: f32,
     pub vram_total_gb: f32,
+    /// The upscaler's output and render sizes of the last frame it upscaled; zeros where none ran.
+    pub output_size: [u32; 2],
+    pub render_size: [u32; 2],
 }
 
 impl Default for PerfStatus {
@@ -42,6 +45,8 @@ impl Default for PerfStatus {
             reflex_cap_fps: 0,
             vram_used_gb: 0.0,
             vram_total_gb: 0.0,
+            output_size: [0; 2],
+            render_size: [0; 2],
         }
     }
 }

@@ -18,7 +18,7 @@ pub const ROWS_TOP: f32 = 192.0;
 pub const HUD_MARGIN: f32 = 28.0;
 pub const HUD_COMPACT_H: f32 = 44.0;
 pub const HUD_EXPANDED_W: f32 = 420.0;
-pub const HUD_EXPANDED_H: f32 = 340.0;
+pub const HUD_EXPANDED_H: f32 = 392.0;
 pub const SPARK_MS_RANGE: f32 = 25.0;
 pub const VRAM_AMBER: f32 = 0.85;
 pub const VRAM_CORAL: f32 = 0.93;
@@ -142,6 +142,8 @@ pub struct View {
     pub banner: bool,
     pub hud_vis: f32,
     pub hud_morph: f32,
+    /// The perf HUD's size, 0.5 to 1.0, from the top left corner of the screen.
+    pub hud_scale: f32,
     pub stats: PerfStats,
     pub spark: [f32; SPARK_FRAMES],
     pub spark_n: usize,
@@ -1136,10 +1138,25 @@ fn hud_footprint(p: &mut Painter, v: &View) -> Option<Rect> {
         return None;
     }
     let (compact, expanded) = hud_frames(p, v);
-    Some(lerp_rect(compact, expanded, v.hud_morph.clamp(0.0, 1.0)))
+    let r = lerp_rect(compact, expanded, v.hud_morph.clamp(0.0, 1.0));
+    let f = hud_scale(v);
+    Some(Rect::new(r.x * f, r.y * f, r.w * f, r.h * f))
 }
 
+fn hud_scale(v: &View) -> f32 {
+    if v.hud_scale.is_finite() { v.hud_scale.clamp(0.5, 1.0) } else { 1.0 }
+}
+
+/// The HUD at its size ([`View::hud_scale`]): drawn smaller from the screen's corner (the origin is the
+/// screen's there, so scaling the painter's scale scales every place and size from it).
 fn hud(p: &mut Painter, v: &View) {
+    let base = p.s;
+    p.s = base * hud_scale(v);
+    hud_at_size(p, v);
+    p.s = base;
+}
+
+fn hud_at_size(p: &mut Painter, v: &View) {
     let vis = v.hud_vis;
     let morph = v.hud_morph.clamp(0.0, 1.0);
     let c = chips(&v.status);
@@ -1298,8 +1315,26 @@ fn expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
         vd::RADIUS_PILL,
     );
 
+    let size = |d: [u32; 2]| -> Line<16> {
+        if d[0] == 0 || d[1] == 0 { Line::format(format_args!("-")) } else { Line::format(format_args!("{}×{}", d[0], d[1])) }
+    };
+    let output = if st.output_size[0] > 0 { st.output_size } else { [v.display.width, v.display.height] };
+    let scale: Line<16> = if st.render_size[0] > 0 && output[0] > 0 {
+        Line::format(format_args!("{:.0}%", 100.0 * st.render_size[0] as f32 / output[0] as f32))
+    } else {
+        Line::format(format_args!("-"))
+    };
+    let res = [("OUTPUT", size(output)), ("RENDER", size(st.render_size)), ("SCALE", scale)];
+    let rw = [inner * 0.38, inner * 0.38, inner * 0.24];
+    let mut cx = x;
+    for (i, (label, text)) in res.iter().enumerate() {
+        p.text(label, cx, r.y + 312.0, ty::OVERLINE, vd::TEXT_SECONDARY, false);
+        p.text(text.as_str(), cx, r.y + 336.0, ty::LABEL, vd::TEXT_PRIMARY, true);
+        cx += rw[i];
+    }
+
     let (line, warn) = fg_line(st, s);
-    let fy = r.y + 318.0;
+    let fy = r.y + 374.0;
     let dot = if warn {
         vd::STATUS_WARNING
     } else if st.fg == FgHealth::Off {

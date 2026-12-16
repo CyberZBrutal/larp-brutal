@@ -64,6 +64,7 @@ pub enum SettingId {
     TextureDetail,
     MotionBlur,
     PerfHud,
+    HudSize,
     Prompts,
     ReduceMotion,
     BootHint,
@@ -71,7 +72,7 @@ pub enum SettingId {
     PadChord,
 }
 
-pub const SETTING_COUNT: usize = 21;
+pub const SETTING_COUNT: usize = 22;
 
 impl SettingId {
     pub const ALL: [SettingId; SETTING_COUNT] = [
@@ -91,6 +92,7 @@ impl SettingId {
         SettingId::TextureDetail,
         SettingId::MotionBlur,
         SettingId::PerfHud,
+        SettingId::HudSize,
         SettingId::Prompts,
         SettingId::ReduceMotion,
         SettingId::BootHint,
@@ -398,6 +400,21 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         blurb: [
             "Shows frame rate and frame time on screen while you play.",
             "Press F9 to cycle it at any time.",
+        ],
+    },
+    SettingSpec {
+        id: SettingId::HudSize,
+        label: "Perf HUD Size",
+        home: Tab::Controls,
+        quick: false,
+        advanced: false,
+        when: When::Now,
+        control: Control::Slider,
+        options: &["50%", "60%", "70%", "80%", "90%", "100%"],
+        default: 5,
+        blurb: [
+            "Makes the performance HUD (F9) smaller, from its corner.",
+            "100% is its full size.",
         ],
     },
     SettingSpec {

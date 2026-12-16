@@ -54,6 +54,11 @@ pub enum HudMode {
     Expanded,
 }
 
+/// The perf HUD's size for the `HudSize` setting: 50% to 100% in steps of 10.
+fn hud_scale(value: u8) -> f32 {
+    0.5 + 0.1 * f32::from(value.min(5))
+}
+
 impl HudMode {
     pub fn from_value(v: u8) -> Self {
         match v {
@@ -1042,6 +1047,7 @@ impl OverlayShell {
             banner: self.restart_banner_visible(),
             hud_vis: if self.hud_hidden { 0.0 } else { self.hud_vis.value(t).clamp(0.0, 1.0) },
             hud_morph: self.hud_morph.value(t),
+            hud_scale: hud_scale(self.live(SettingId::HudSize)),
             stats: self.telemetry.stats(),
             spark,
             spark_n,
@@ -1115,6 +1121,15 @@ impl OverlayShell {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_hud_size_runs_from_half_to_whole() {
+        assert_eq!(super::hud_scale(0), 0.5);
+        assert!((super::hud_scale(2) - 0.7).abs() < 1e-6);
+        assert_eq!(super::hud_scale(5), 1.0);
+        assert_eq!(super::hud_scale(9), 1.0);
+        assert_eq!(Settings::defaults().get(SettingId::HudSize), 5, "full size unless asked");
+    }
+
     use super::*;
     use crate::bundle::BundleNotice;
     use crate::input::{InputKind, Key, PadButton, PadFamily, Verdict};

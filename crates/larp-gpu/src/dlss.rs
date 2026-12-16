@@ -1658,6 +1658,14 @@ fn retire_feature(feature: Arc<Feature>) {
     crate::host::retire(feature);
 }
 
+/// The `(render, output)` sizes of the upscaler's last dispatch, as they were (for the perf HUD); none
+/// while no upscaler context lives.
+pub(crate) fn last_dispatched_sizes() -> Option<([u32; 2], [u32; 2])> {
+    let render = unpack_dims(LAST_DISPATCH_RENDER_DIMS.load(std::sync::atomic::Ordering::Acquire));
+    let output = unpack_dims(LAST_DISPATCH_OUTPUT_DIMS.load(std::sync::atomic::Ordering::Acquire));
+    (render[0] > 0 && render[1] > 0 && output[0] > 0 && output[1] > 0).then_some((render, output))
+}
+
 /// Returns the actively dispatched `(render, upscale)` dimensions (clamped up
 /// to live context maxima) only when a live upscaler context has dispatched.
 pub(crate) fn live_sizes() -> Option<([u32; 2], [u32; 2])> {

@@ -69,6 +69,12 @@ fn link(id: SettingId) -> Link {
         }
         SettingId::BootHint => Link::Kept { key: "overlay_hint", var: None, values: &["0", ""], takes: Takes::Now },
         SettingId::MenuStyle => Link::MenuStyle,
+        SettingId::HudSize => Link::Kept {
+            key: "overlay_hud_size",
+            var: None,
+            values: &["50", "60", "70", "80", "90", ""],
+            takes: Takes::Now,
+        },
         SettingId::PadChord => Link::Kept {
             key: PAD_CHORD,
             var: Some("LARP_OVERLAY_PAD_CHORD"),

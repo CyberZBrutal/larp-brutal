@@ -95,7 +95,19 @@ pub fn backend_streamline() -> bool {
         let preferred = PREFERRED.load(Acquire);
         let warp = crate::framewarp::wanted();
         let wanted = backend_streamline_from(env.as_deref(), preferred, false);
-        let active = backend_streamline_from(env.as_deref(), preferred, warp);
+        let mut active = backend_streamline_from(env.as_deref(), preferred, warp);
+        // larp-brutal: Streamline holds an RTX 40 to what its DLSS-G reports (2x) whatever the built-in
+        // unlocker patched, refusing 3x and up (`numFramesToGenerateMax (1)`). Started at 3x or more there,
+        // frame generation runs on larp's own NGX path, which the built-in unlocker lets reach 6x. An
+        // external unlocker (its winmm.dll, which picks Streamline itself) is left as it is.
+        if active && !preferred && ada_multi_frame(crate::dlssfg::asked_count()) {
+            active = false;
+            tracing::info!(
+                asked_times = crate::dlssfg::asked_count() + 1,
+                "frame generation: 3x and up on an RTX 40 run on larp's own NGX path (Streamline gives these cards 2x \
+                 at most); Streamline is not loaded this run"
+            );
+        }
         if wanted && warp {
             tracing::info!(
                 "frame generation: Streamline swap-chain proxy disabled while Reflex 2 Frame Warp is active;                  using native host-paced presenter"
@@ -105,6 +117,12 @@ pub fn backend_streamline() -> bool {
         }
         active
     })
+}
+
+/// More than one frame generated to each of the title's (`asked`) on an RTX 40 with the built-in MFG
+/// unlocker on and no external one.
+fn ada_multi_frame(asked: u32) -> bool {
+    asked > 1 && crate::mfg::arch() == crate::mfg::Arch::Ada && crate::mfg::enabled() && !crate::mfg::external_loaded()
 }
 
 /// [`prefer`] was called.

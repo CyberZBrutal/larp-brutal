@@ -821,6 +821,7 @@ impl Ingame {
             .video_memory()
             .map_or((0.0, 0.0), |[budget, used, ..]| (used as f32 / 1.0e9, budget as f32 / 1.0e9));
         let hdr = crate::hdr::hdr_active();
+        let (render_size, output_size) = crate::dlss::last_dispatched_sizes().unwrap_or(([0; 2], [0; 2]));
         self.shell.set_perf_status(PerfStatus {
             fg,
             fg_factor,
@@ -831,6 +832,8 @@ impl Ingame {
             reflex_cap_fps: crate::pacing::last_reflex_cap_fps(),
             vram_used_gb,
             vram_total_gb,
+            output_size,
+            render_size,
         });
         let base = self.host.current_display_info();
         self.shell.set_display_info(DisplayInfo { width: target.width, height: target.height, hdr, ..base });
