@@ -68,11 +68,10 @@ pub enum SettingId {
     Prompts,
     ReduceMotion,
     BootHint,
-    MenuStyle,
     PadChord,
 }
 
-pub const SETTING_COUNT: usize = 22;
+pub const SETTING_COUNT: usize = 21;
 
 impl SettingId {
     pub const ALL: [SettingId; SETTING_COUNT] = [
@@ -96,7 +95,6 @@ impl SettingId {
         SettingId::Prompts,
         SettingId::ReduceMotion,
         SettingId::BootHint,
-        SettingId::MenuStyle,
         SettingId::PadChord,
     ];
 
@@ -154,8 +152,6 @@ pub mod value {
     pub const PROMPTS_XBOX: u8 = 1;
     pub const PROMPTS_PLAYSTATION: u8 = 2;
     pub const PROMPTS_KEYBOARD: u8 = 3;
-    pub const STYLE_QUICK: u8 = 0;
-    pub const STYLE_CLASSIC: u8 = 1;
 }
 
 const OFF_ON: &[&str] = &["Off", "On"];
@@ -198,13 +194,13 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         home: Tab::Upscaling,
         quick: false,
         advanced: true,
-        when: When::Reset,
+        when: When::Start,
         control: Control::Choice,
-        options: &["Preset J", "Preset K"],
-        default: 1,
+        options: &["Default (M)", "Preset J", "Preset K", "Preset L", "Preset M"],
+        default: 0,
         blurb: [
             "Picks which NVIDIA image model cleans up the picture.",
-            "Most players can leave this alone.",
+            "Default is the newest, M. Taken at the next start.",
         ],
     },
     SettingSpec {
@@ -463,21 +459,6 @@ pub const CATALOG: [SettingSpec; SETTING_COUNT] = [
         ],
     },
     SettingSpec {
-        id: SettingId::MenuStyle,
-        label: "In-game menu style",
-        home: Tab::Controls,
-        quick: false,
-        advanced: false,
-        when: When::Now,
-        control: Control::Choice,
-        options: &["Quick side panel", "Classic full menu"],
-        default: 0,
-        blurb: [
-            "Picks which menu F10 and the controller chord open.",
-            "Classic opens the full settings menu.",
-        ],
-    },
-    SettingSpec {
         id: SettingId::PadChord,
         label: "Controller Menu Chord",
         home: Tab::Controls,
@@ -730,7 +711,6 @@ mod tests {
         let s = Settings::defaults();
         assert_eq!(s.label(SettingId::FrameGen), "Off");
         assert_eq!(s.label(SettingId::UpscaleQuality), "Performance");
-        assert_eq!(s.label(SettingId::MenuStyle), "Quick side panel");
         assert_eq!(SettingId::Upscaler.spec().options[3], "Off");
         assert_eq!(s.get(SettingId::PadChord), value::OFF, "Start and Select pass straight through");
     }

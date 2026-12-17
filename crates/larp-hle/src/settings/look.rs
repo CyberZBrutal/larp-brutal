@@ -78,12 +78,11 @@ const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     (
         "look.tab.display",
         &[
-            ("look.section.menu", &["*overlay_style"]),
             ("look.section.output", &["*console", "+display_mode", "resolution", "frame_rate", "sync_interval"]),
             ("look.section.image", &["gamma", "exposure"]),
             ("look.section.language", &["language"]),
             ("look.section.output", &["+stretch"]),
-            ("look.section.menu", &["*style", "*see", "*text", "*export", "*import", "*restart"]),
+            ("look.section.menu", &["*see", "*text", "*export", "*import", "*restart"]),
         ],
     ),
     (

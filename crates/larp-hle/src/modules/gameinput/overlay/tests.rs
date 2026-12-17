@@ -479,3 +479,16 @@ fn frontend_f10_opens_only_the_quick_sheet_and_passes_start_through_when_closed(
     assert!(!h.game.open() && !h.full.open());
     assert_eq!(h.game.game_buttons(0.4, MENU), MENU);
 }
+
+#[test]
+fn clicks_come_from_the_window_messages_once_each_in_order() {
+    use super::message_edges;
+    assert_eq!(message_edges(false, 0, 0), Vec::<bool>::new());
+    assert_eq!(message_edges(false, 1, 0), vec![true], "pressed, still held");
+    assert_eq!(message_edges(true, 0, 1), vec![false]);
+    assert_eq!(message_edges(false, 1, 1), vec![true, false], "a click between two reads");
+    assert_eq!(message_edges(false, 2, 2), vec![true, false, true, false]);
+    assert_eq!(message_edges(true, 1, 1), vec![false, true], "let go and pressed again");
+    assert_eq!(message_edges(false, 0, 1), Vec::<bool>::new(), "an up whose down came before the sheet");
+    assert_eq!(message_edges(true, 0, 0), Vec::<bool>::new(), "held");
+}

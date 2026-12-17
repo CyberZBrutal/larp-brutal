@@ -88,6 +88,8 @@ pub(super) struct Bridge {
     focused: bool,
     pointer_at: Option<(f32, f32)>,
     pointer_left: bool,
+    /// The window's button messages reach the Quick Sheet: its clicks come from them from then on.
+    by_messages: bool,
 }
 
 impl Default for Bridge {
@@ -108,6 +110,7 @@ impl Default for Bridge {
             focused: true,
             pointer_at: None,
             pointer_left: false,
+            by_messages: false,
         }
     }
 }
@@ -374,6 +377,7 @@ fn pointer(bridge: &mut Bridge, focused: bool) {
     let Some(p) = sampled else {
         bridge.pointer_at = None;
         bridge.pointer_left = false;
+        super::mouse::overlay_presses_forget();
         return;
     };
     let at = (p.x, p.y);
@@ -384,10 +388,40 @@ fn pointer(bridge: &mut Bridge, focused: bool) {
     if was != at {
         ingame::route_pointer(p.x, p.y, p.client, None);
     }
-    if bridge.pointer_left != p.left {
-        bridge.pointer_left = p.left;
-        ingame::route_pointer(p.x, p.y, p.client, Some(p.left));
+    bridge.by_messages |= p.downs + p.ups > 0;
+    let edges = if bridge.by_messages {
+        message_edges(bridge.pointer_left, p.downs, p.ups)
+    } else if bridge.pointer_left != p.left {
+        vec![p.left]
+    } else {
+        Vec::new()
+    };
+    for &down in &edges {
+        ingame::route_pointer(p.x, p.y, p.client, Some(down));
     }
+    if let Some(&last) = edges.last() {
+        bridge.pointer_left = last;
+    }
+}
+
+/// The left button's edges from the window's `downs` and `ups` since the last read, held `was` before:
+/// a down and an up in turn, so a click between two reads is still one click and no click counts twice.
+/// An up with no down before it (the button held as the sheet opened) is let go first.
+fn message_edges(was: bool, downs: u32, ups: u32) -> Vec<bool> {
+    let (mut held, mut downs, mut ups) = (was, downs, ups);
+    let mut edges = Vec::new();
+    while edges.len() < 8 {
+        if !held && downs > 0 {
+            downs -= 1;
+        } else if held && ups > 0 {
+            ups -= 1;
+        } else {
+            break;
+        }
+        held = !held;
+        edges.push(held);
+    }
+    edges
 }
 
 #[cfg(not(windows))]

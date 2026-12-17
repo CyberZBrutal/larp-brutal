@@ -691,9 +691,6 @@ impl OverlayShell {
     fn edit(&mut self, id: SettingId, v: u8, t: f64, host: &mut dyn OverlayHost) {
         if let Ok(true) = self.write(id, v, t, host) {
             self.undo = None;
-            if id == SettingId::MenuStyle && v == value::STYLE_CLASSIC {
-                self.full_menu(t, host);
-            }
         }
     }
 
@@ -915,6 +912,11 @@ impl OverlayShell {
             .zip(self.hit_layout)
             .find(|(m, layout)| m.stamp() == displayed && *layout == self.layout)
             .and_then(|(m, _)| m.test(x, y, displayed, shown.drawn_mask))
+    }
+
+    /// What a click at `(x, y)` on the frame last shown lands on: its node and part (for the host's log).
+    pub fn hit_at(&self, x: f32, y: f32) -> Option<(u32, larp_ui::hits::Part)> {
+        self.presented.and_then(|p| self.hit(x, y, p.stamp)).map(|h| (h.node, h.part))
     }
 
     fn hover_at(&mut self, x: f32, y: f32) {
@@ -2179,23 +2181,96 @@ mod tests {
         assert!(r.host.applied.is_empty() && r.host.persisted.is_empty());
     }
 
+    /// larp-brutal: every row of every tab, in both views, changes the setting it shows and tells the
+    /// host, by its arrow keys and by a click on its arrows or its switch.
     #[test]
-    fn choosing_the_classic_menu_style_saves_it_and_hands_off_at_once() {
-        let mut r = Rig::quiet();
-        r.key(Key::F10);
-        r.shell.set_tab(Tab::Controls, r.t);
-        r.focus(SettingId::MenuStyle);
-        r.key(Key::Right);
-        assert_eq!(r.host.persisted, vec![(SettingId::MenuStyle, value::STYLE_CLASSIC)]);
-        assert_eq!(r.host.full_menus, 1);
-        assert_eq!(r.shell.sheet_state(), SheetState::Closed);
-        r.key(Key::F10);
-        r.shell.set_tab(Tab::Controls, r.t);
-        r.focus(SettingId::MenuStyle);
-        r.key(Key::Left);
-        assert_eq!(r.host.persisted.last(), Some(&(SettingId::MenuStyle, value::STYLE_QUICK)));
-        assert_eq!(r.host.full_menus, 1);
-        assert_eq!(r.shell.sheet_state(), SheetState::Open);
+    fn every_row_changes_its_setting_by_keys_and_by_clicks() {
+        use crate::settings::Rows;
+        let mut failures = Vec::new();
+        for advanced in [false, true] {
+            for tab in Tab::ALL {
+                for &id in Rows::for_tab(tab, advanced).as_slice() {
+                    let spec = id.spec();
+                    let n = spec.options.len() as u8;
+                    let toggle = spec.control == Control::Toggle;
+                    let target = |before: u8| -> (Key, u8) {
+                        if toggle {
+                            (Key::Right, (before + 1) % n)
+                        } else if before + 1 < n {
+                            (Key::Right, before + 1)
+                        } else {
+                            (Key::Left, before - 1)
+                        }
+                    };
+                    let mode = if advanced { ViewMode::Advanced } else { ViewMode::Simple };
+
+                    let mut r = Rig::quiet();
+                    r.key(Key::F10);
+                    r.shell.set_view_mode(mode, r.t);
+                    r.shell.set_tab(tab, r.t);
+                    r.focus(id);
+                    let (key, want) = target(r.shell.settings().get(id));
+                    r.key(key);
+                    if r.host.applied.last().map(|a| (a.0, a.1)) != Some((id, want))
+                        || r.host.persisted.last() != Some(&(id, want))
+                        || r.shell.settings().get(id) != want
+                    {
+                        failures.push(format!("{tab:?} {mode:?} {id:?} by {key:?}: host {:?}", r.host.applied.last()));
+                    }
+
+                    let mut r = Rig::quiet();
+                    r.open_settled();
+                    r.shell.set_view_mode(mode, r.t);
+                    r.shell.set_tab(tab, r.t);
+                    r.advance(1.0);
+                    r.build();
+                    let stamp = r.packet.stamp();
+                    let (key, want) = target(r.shell.settings().get(id));
+                    let part = match (toggle, key) {
+                        (true, _) => Part::Toggle,
+                        (false, Key::Right) => Part::StepRight,
+                        _ => Part::StepLeft,
+                    };
+                    let row = node::ROW_BASE + id.index() as u32;
+                    let Some(h) = r.shell.hit_map().iter().find(|h| h.node == row && h.part == part).copied() else {
+                        failures.push(format!("{tab:?} {mode:?} {id:?}: nothing to click for {part:?}"));
+                        continue;
+                    };
+                    r.click((h.rect.x + h.rect.w * 0.5, h.rect.y + h.rect.h * 0.5), stamp);
+                    if r.host.applied.last().map(|a| (a.0, a.1)) != Some((id, want)) || r.shell.settings().get(id) != want {
+                        failures.push(format!("{tab:?} {mode:?} {id:?} by a click on {part:?}: host {:?}", r.host.applied.last()));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// The 4K places of every row's arrows and switch and of the tabs, for driving F10 with real clicks in a
+    /// run (tools\\click-seq.ps1): `cargo test -p larp-ingame-ui print_the_4k -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn print_the_4k_click_targets() {
+        let mut r = Rig::with_spec(Rig::quiet_boot(), SPEC_4K);
+        r.open_settled();
+        for tab in Tab::ALL {
+            r.shell.set_tab(tab, r.t);
+            r.advance(1.0);
+            r.build();
+            for &id in r.shell.rows().as_slice() {
+                let row = node::ROW_BASE + id.index() as u32;
+                for part in [Part::StepLeft, Part::StepRight, Part::Toggle] {
+                    if let Some(h) = r.shell.hit_map().iter().find(|h| h.node == row && h.part == part) {
+                        println!("TARGET {tab:?} {id:?} {part:?} {:.0} {:.0}", h.rect.x + h.rect.w * 0.5, h.rect.y + h.rect.h * 0.5);
+                    }
+                }
+            }
+            for (n, name) in [(node::TAB_BASE + tab as u32, "tab")] {
+                if let Some(h) = r.shell.hit_map().iter().find(|h| h.node == n) {
+                    println!("TARGET {tab:?} {name} - {:.0} {:.0}", h.rect.x + h.rect.w * 0.5, h.rect.y + h.rect.h * 0.5);
+                }
+            }
+        }
     }
 
     #[test]
@@ -2220,33 +2295,23 @@ mod tests {
         r.focus(SettingId::RtQuality);
         r.key(Key::Right);
         assert!(r.shell.pending_restart().contains(SettingId::RtQuality));
-        r.shell.set_tab(Tab::Controls, r.t);
-        r.focus(SettingId::MenuStyle);
-        r.key(Key::Right);
+        r.key(Key::ShiftF10);
         assert_eq!(r.host.full_menus, 1);
 
         r.host.held = Some(
             r.shell
                 .settings()
-                .with(SettingId::MenuStyle, value::STYLE_QUICK)
                 .with(SettingId::Refresh, value::FPS_30)
                 .with_unknown(SettingId::UpscaleQuality),
         );
         r.key(Key::F10);
         assert_eq!(r.shell.sheet_state(), SheetState::Open);
         let s = *r.shell.settings();
-        assert_eq!(s.known(SettingId::MenuStyle), Some(value::STYLE_QUICK));
         assert_eq!(s.known(SettingId::Refresh), Some(value::FPS_30));
         assert_eq!(s.label(SettingId::UpscaleQuality), "Custom");
         let pending = r.shell.pending_restart();
         assert!(pending.contains(SettingId::RtQuality), "a restart chosen before the visit stays pending");
         assert!(!pending.contains(SettingId::Refresh) && !pending.contains(SettingId::UpscaleQuality));
-
-        r.shell.set_tab(Tab::Controls, r.t);
-        r.focus(SettingId::MenuStyle);
-        r.key(Key::Right);
-        assert_eq!(r.host.persisted.last(), Some(&(SettingId::MenuStyle, value::STYLE_CLASSIC)));
-        assert_eq!(r.host.full_menus, 2);
     }
 
     #[test]

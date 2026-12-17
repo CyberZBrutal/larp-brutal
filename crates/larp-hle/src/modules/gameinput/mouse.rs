@@ -287,6 +287,12 @@ static RAW_DY: AtomicI32 = AtomicI32::new(0);
 static WHEEL_ACCUM: AtomicI32 = AtomicI32::new(0);
 #[cfg(windows)]
 static OVERLAY_WHEEL: AtomicI32 = AtomicI32::new(0);
+/// larp-brutal: the left button's downs and ups the window had while the Quick Sheet was open, since the
+/// overlay's last read: its clicks from these, in order, so none falls between two reads of the button.
+#[cfg(windows)]
+static OVERLAY_DOWNS: AtomicU32 = AtomicU32::new(0);
+#[cfg(windows)]
+static OVERLAY_UPS: AtomicU32 = AtomicU32::new(0);
 static MOUSE_BUTTONS: AtomicU32 = AtomicU32::new(0);
 static CAPTURED: AtomicBool = AtomicBool::new(false);
 static REGISTERED: AtomicBool = AtomicBool::new(false);
@@ -3380,6 +3386,9 @@ pub(super) struct Pointer {
     pub(super) y: f32,
     pub(super) client: (f32, f32),
     pub(super) left: bool,
+    /// The left button's downs and ups the window had since the last read.
+    pub(super) downs: u32,
+    pub(super) ups: u32,
 }
 
 #[cfg(windows)]
@@ -3404,7 +3413,16 @@ pub(super) fn overlay_pointer() -> Option<Pointer> {
         return None;
     }
     let left = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) } as u16 & 0x8000 != 0;
-    Some(Pointer { x: pos.x as f32, y: pos.y as f32, client: (width as f32, height as f32), left })
+    let downs = OVERLAY_DOWNS.swap(0, Ordering::Relaxed);
+    let ups = OVERLAY_UPS.swap(0, Ordering::Relaxed);
+    Some(Pointer { x: pos.x as f32, y: pos.y as f32, client: (width as f32, height as f32), left, downs, ups })
+}
+
+/// Forgets the button's downs and ups counted for the Quick Sheet (it is closed, or the window has no focus).
+#[cfg(windows)]
+pub(super) fn overlay_presses_forget() {
+    OVERLAY_DOWNS.store(0, Ordering::Relaxed);
+    OVERLAY_UPS.store(0, Ordering::Relaxed);
 }
 
 /// Takes a wheel turn for the Quick Sheet while it is open (`open`), whatever the mouse controls: never
@@ -3653,6 +3671,17 @@ fn window_message(
     }
     if message == wm::WM_MOUSEWHEEL && sheet_wheel(sheet_open(), wparam) {
         return true;
+    }
+    if sheet_open() {
+        match message {
+            wm::WM_LBUTTONDOWN | wm::WM_LBUTTONDBLCLK => {
+                OVERLAY_DOWNS.fetch_add(1, Ordering::Relaxed);
+            }
+            wm::WM_LBUTTONUP => {
+                OVERLAY_UPS.fetch_add(1, Ordering::Relaxed);
+            }
+            _ => {}
+        }
     }
     if !mouse_on() {
         if CAPTURED.load(Ordering::Relaxed) {

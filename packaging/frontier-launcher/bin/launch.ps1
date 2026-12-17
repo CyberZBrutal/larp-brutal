@@ -1528,6 +1528,19 @@ Clear-ReportMainPrio (Join-Path $here 'env.ini') $mainPrioFromShell $environment
 Write-Host (Get-MemoryModeSummary $opt)
 $primaryGpuName = if ($primaryAdapter) { [string]$primaryAdapter.Name } else { '' }
 Set-FrameGenerationEnvironment $opt $gameIniPath $bin $primaryGpuName ([bool]$xess) $environmentOverrides
+# larp-brutal: F10's start options (DLSS preset, Streamline FG, RT tuning, HDR, button prompts) are these
+# options too. The game is told where options.ini is and which variables came from it, so F10 shows and
+# changes them there (a tool's run: a copy in its own folder) and only a variable env.ini set stays fixed.
+$fromOptions = @('LARP_DLSS_PRESET', 'LARP_FG_BACKEND', 'LARP_RT_ULTRA', 'LARP_HDR', 'LARP_PROMPTS') |
+    Where-Object { (Test-Path "env:$_") -and -not $environmentOverrides.Contains($_) }
+$env:LARP_FROM_OPTIONS = ($fromOptions -join ',')
+if ($tool) {
+    $optionsCopy = Join-Path $DataRoot 'options.ini'
+    if (Test-Path -LiteralPath $ini) { Copy-Item -LiteralPath $ini -Destination $optionsCopy -Force }
+    $env:LARP_OPTIONS_INI = $optionsCopy
+} else {
+    $env:LARP_OPTIONS_INI = $ini
+}
 if (-not $tool -and -not $onLinux -and $env:LARP_D3D_BG_WORK -ne '1') {
     $multiplier = if ($env:LARP_FRAME_GENERATION) { $env:LARP_FRAME_GENERATION } else { (Get-GameFrameGenSettings $gameIniPath).FrameGeneration }
     $developerModeNotice = Get-DeveloperModeNotice (Test-FrameGenerationEnabled $multiplier $env:LARP_XESS_FG)

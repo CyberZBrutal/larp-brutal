@@ -9,7 +9,8 @@ enum Link {
     Kept { key: &'static str, var: Option<&'static str>, values: &'static [&'static str], takes: Takes },
     Upscaler,
     RayReconstruction,
-    MenuStyle,
+    /// A row with nothing behind it (none now: DLSS Preset is kept for the next start).
+    #[allow(dead_code)]
     Unbacked,
 }
 
@@ -23,7 +24,12 @@ fn link(id: SettingId) -> Link {
     match id {
         SettingId::Upscaler => Link::Upscaler,
         SettingId::RayReconstruction => Link::RayReconstruction,
-        SettingId::DlssPreset => Link::Unbacked,
+        SettingId::DlssPreset => Link::Kept {
+            key: "dlss_preset",
+            var: Some("LARP_DLSS_PRESET"),
+            values: &["", "j", "k", "l", "m"],
+            takes: Takes::Start,
+        },
         SettingId::RrMode => Link::Opt {
             key: "rr_mode",
             picks: &["", "native", "quality", "balanced", "performance", "ultra performance"],
@@ -68,7 +74,6 @@ fn link(id: SettingId) -> Link {
             Link::Kept { key: "overlay_reduce_motion", var: None, values: &["0", ""], takes: Takes::Now }
         }
         SettingId::BootHint => Link::Kept { key: "overlay_hint", var: None, values: &["0", ""], takes: Takes::Now },
-        SettingId::MenuStyle => Link::MenuStyle,
         SettingId::HudSize => Link::Kept {
             key: "overlay_hud_size",
             var: None,
@@ -177,16 +182,11 @@ fn apply(s: &mut State, id: SettingId, v: u8) -> Result<Takes, HostError> {
             }
         }
         Link::Kept { var, values, takes, .. } => {
-            if var.is_some_and(extra::fixed_by_user) {
+            if var.is_some_and(user_fixed) {
                 return Err(HostError::Rejected);
             }
             values.get(usize::from(v)).map(|_| takes).ok_or(HostError::Rejected)
         }
-        Link::MenuStyle => match v {
-            _ if larp_gpu::overlay::ingame::legacy_forced() => Err(HostError::Rejected),
-            value::STYLE_QUICK | value::STYLE_CLASSIC => Ok(Takes::Now),
-            _ => Err(HostError::Rejected),
-        },
     }
 }
 
@@ -195,10 +195,13 @@ fn persist(s: &mut State, id: SettingId, v: u8) -> Result<(), HostError> {
         Link::Unbacked => return Err(HostError::Unavailable),
         Link::Kept { key, values, .. } => {
             let kept = values.get(usize::from(v)).ok_or(HostError::Rejected)?;
-            return menu::write_value(s, key, (!kept.is_empty()).then_some(*kept)).map_err(|_| HostError::Io);
-        }
-        Link::MenuStyle => {
-            return super::write_overlay_style(s, v == value::STYLE_CLASSIC).map_err(|_| HostError::Io);
+            menu::write_value(s, key, (!kept.is_empty()).then_some(*kept)).map_err(|_| HostError::Io)?;
+            if let (Some(path), Some((option, words))) = (launcher::options_path(), launcher::option(id)) {
+                let word = words.get(usize::from(v)).ok_or(HostError::Rejected)?;
+                launcher::write(&path, option, word).map_err(|_| HostError::Io)?;
+                println!("settings       overlay: {option} = {word} written to {} (the launcher's)", path.display());
+            }
+            return Ok(());
         }
         Link::Opt { key, .. } => opt(s, key)?,
         Link::Upscaler | Link::RayReconstruction => opt(s, UPSCALER)?,
@@ -231,9 +234,14 @@ fn shown(s: &State, id: SettingId) -> Option<u8> {
             let text = chosen(&s.opts[opt(s, UPSCALER).ok()?]);
             Some(u8::from(text.is_some_and(|t| t.eq_ignore_ascii_case(DLSS_RR))))
         }
-        Link::MenuStyle => Some(u8::from(super::overlay_style_classic(s))),
         Link::Kept { key, var, values, .. } => {
-            let env = var.filter(|v| extra::fixed_by_user(v)).map(|var| std::env::var(var).ok());
+            let env = var.filter(|v| user_fixed(v)).map(|var| std::env::var(var).ok());
+            // larp-brutal: started by the launcher, a start option of its options.ini shows as it has it.
+            if env.is_none()
+                && let (Some(path), Some((option, words))) = (launcher::options_path(), launcher::option(id))
+            {
+                return launcher::index(&path, option, words).and_then(index);
+            }
             let kept = kept_text(key, env, menu::value(s, key));
             // Inherit the former F9 counter until the user chooses a HUD mode.
             // An explicit off must survive the next settings snapshot.
@@ -272,6 +280,116 @@ fn upscaler_row(text: &str) -> Option<u8> {
     UPSCALERS.iter().position(|u| *u == text).and_then(|i| u8::try_from(i).ok())
 }
 
+/// A variable the user set (env.ini, the command line), not the menu's file nor the launcher's options.
+fn user_fixed(var: &str) -> bool {
+    extra::fixed_by_user(var) && !launcher::set_from_options(var)
+}
+
+/// larp-brutal: the start options F10 shares with the launcher's options.ini. Started by the launcher
+/// (`LARP_OPTIONS_INI`, and `LARP_FROM_OPTIONS` naming the variables it set from that file), F10 reads
+/// and writes them there, so the launcher and F10 agree and the next start takes F10's choice.
+mod launcher {
+    use std::path::{Path, PathBuf};
+
+    use larp_ingame_ui::SettingId;
+
+    /// The options.ini key of row `id` and its words, one for each of the row's values.
+    pub(super) fn option(id: SettingId) -> Option<(&'static str, &'static [&'static str])> {
+        Some(match id {
+            SettingId::DlssPreset => ("dlss_preset", &["default", "j", "k", "l", "m"]),
+            SettingId::StreamlineFg => ("streamline", &["off", "on"]),
+            SettingId::RtQuality => ("rt_ultra", &["off", "crisp", "max", "auto"]),
+            SettingId::Hdr => ("hdr", &["off", "on"]),
+            SettingId::Prompts => ("prompts", &["auto", "xbox", "playstation", "keys"]),
+            _ => return None,
+        })
+    }
+
+    /// What the launcher takes when options.ini leaves `key` out.
+    fn default_of(key: &str) -> &'static str {
+        match key {
+            "streamline" => "on",
+            "dlss_preset" => "default",
+            "prompts" => "auto",
+            _ => "off",
+        }
+    }
+
+    pub(super) fn options_path() -> Option<PathBuf> {
+        std::env::var_os("LARP_OPTIONS_INI").map(PathBuf::from).filter(|p| p.is_file())
+    }
+
+    pub(super) fn set_from_options(var: &str) -> bool {
+        std::env::var("LARP_FROM_OPTIONS").is_ok_and(|list| list.split(',').any(|v| v.trim().eq_ignore_ascii_case(var)))
+    }
+
+    /// `key`'s value in the options file at `path` (`key = value` lines, `;` comments), its default when
+    /// left out.
+    pub(super) fn value(path: &Path, key: &str) -> String {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        text.lines()
+            .filter_map(|l| l.split(';').next()?.split_once('='))
+            .filter(|(k, _)| k.trim().eq_ignore_ascii_case(key))
+            .map(|(_, v)| v.trim().to_ascii_lowercase())
+            .last()
+            .unwrap_or_else(|| default_of(key).to_owned())
+    }
+
+    pub(super) fn index(path: &Path, key: &str, words: &[&str]) -> Option<usize> {
+        let v = value(path, key);
+        words.iter().position(|w| w.eq_ignore_ascii_case(&v))
+    }
+
+    /// `key = word` in the options file: its line changed in place, else one added; the rest as it was.
+    pub(super) fn write(path: &Path, key: &str, word: &str) -> std::io::Result<()> {
+        let text = std::fs::read_to_string(path)?;
+        let nl = if text.contains("\r\n") { "\r\n" } else { "\n" };
+        let mut found = false;
+        let mut lines: Vec<String> = text
+            .lines()
+            .map(|l| {
+                let is_key = l.split(';').next().and_then(|l| l.split_once('=')).is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key));
+                if is_key && !found {
+                    found = true;
+                    format!("{key} = {word}")
+                } else {
+                    l.to_owned()
+                }
+            })
+            .collect();
+        if !found {
+            lines.push(format!("{key} = {word}"));
+        }
+        let mut out = lines.join(nl);
+        if text.ends_with('\n') || !found {
+            out.push_str(nl);
+        }
+        std::fs::write(path, out)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn an_option_is_read_changed_in_place_and_added_when_missing() {
+            let dir = std::env::temp_dir().join(format!("larp-launcher-options-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(&dir);
+            let path = dir.join("options.ini");
+            std::fs::write(&path, "; header\r\ndlss_preset = k\r\nstreamline = on ; note\r\n").unwrap();
+            assert_eq!(value(&path, "dlss_preset"), "k");
+            assert_eq!(index(&path, "dlss_preset", &["default", "j", "k", "l", "m"]), Some(2));
+            assert_eq!(value(&path, "rt_ultra"), "off", "left out: the launcher's default");
+            assert_eq!(value(&path, "prompts"), "auto");
+            write(&path, "dlss_preset", "j").unwrap();
+            write(&path, "rt_ultra", "crisp").unwrap();
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert_eq!(text, "; header\r\ndlss_preset = j\r\nstreamline = on ; note\r\nrt_ultra = crisp\r\n");
+            assert_eq!(value(&path, "rt_ultra"), "crisp");
+        }
+    }
+}
+
 fn kept_text(key: &str, env: Option<Option<String>>, saved: Option<String>) -> Option<String> {
     match env {
         Some(env) => env.map(|v| env_alias(key, v.trim()).to_owned()),
@@ -291,10 +409,9 @@ fn fixed(s: &State, id: SettingId) -> bool {
     let by_env = |key: &str| opt(s, key).is_ok_and(|o| s.opts[o].env.is_some());
     match link(id) {
         Link::Unbacked => false,
-        Link::Kept { var, .. } => var.is_some_and(extra::fixed_by_user),
+        Link::Kept { var, .. } => var.is_some_and(user_fixed),
         Link::Opt { key, .. } => by_env(key),
         Link::Upscaler | Link::RayReconstruction => by_env(UPSCALER),
-        Link::MenuStyle => larp_gpu::overlay::ingame::legacy_forced(),
     }
 }
 
@@ -326,7 +443,6 @@ fn timing(s: &State, id: SettingId) -> Takes {
     match link(id) {
         Link::Unbacked => id.spec().when,
         Link::Kept { takes, .. } => takes,
-        Link::MenuStyle => Takes::Now,
         Link::Opt { key, .. } => opt(s, key).map_or(id.spec().when, |o| takes(s.opts[o].when(s.live))),
         Link::Upscaler | Link::RayReconstruction => opt(s, UPSCALER).map_or(id.spec().when, |o| takes(s.opts[o].when(s.live))),
     }
@@ -347,8 +463,19 @@ impl OverlayHost for OverlaySettings {
         let mut guard = state();
         let s = guard.as_mut().ok_or(HostError::Unavailable)?;
         let result = apply(s, id, value);
-        if let Err(e) = result {
-            tracing::warn!(?id, value, ?e, "in-game overlay: setting not applied");
+        match result {
+            // larp-brutal: as the full menu's line, so a run's log shows each change F10 made.
+            Ok(when) => println!(
+                "settings       overlay: {} -> {}, {}",
+                id.spec().label,
+                id.spec().options.get(usize::from(value)).copied().unwrap_or("?"),
+                match when {
+                    Takes::Now => "at once",
+                    Takes::Reset => "at the title's frame reset",
+                    Takes::Start => "at the next start",
+                }
+            ),
+            Err(e) => tracing::warn!(?id, value, ?e, "in-game overlay: setting not applied"),
         }
         result
     }

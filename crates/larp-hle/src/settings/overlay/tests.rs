@@ -122,7 +122,8 @@ fn an_option_the_environment_fixes_is_refused_and_left_alone() {
 fn an_unbacked_or_out_of_range_value_is_refused_and_a_failed_write_is_reported() {
     let path = scratch("errors").join("settings.ini");
     let mut s = fresh(path);
-    assert_eq!(apply(&mut s, SettingId::DlssPreset, 0), Err(HostError::Unavailable));
+    assert_eq!(apply(&mut s, SettingId::DlssPreset, 0), Ok(Takes::Start), "larp-brutal: kept for the next start");
+    assert_eq!(apply(&mut s, SettingId::DlssPreset, 9), Err(HostError::Rejected));
     assert_eq!(apply(&mut s, SettingId::FrameGen, 9), Err(HostError::Rejected));
     assert_eq!(apply(&mut s, SettingId::Hdr, 7), Err(HostError::Rejected));
 
@@ -180,46 +181,14 @@ fn unset_hud_starts_compact_unless_a_counter_size_was_selected() {
 }
 
 #[test]
-fn the_menu_style_is_kept_in_settings_ini_and_read_back_both_ways() {
+fn the_classic_choices_are_gone_and_a_saved_classic_is_not_taken() {
     let path = scratch("style").join("settings.ini");
-    let mut s = fresh(path.clone());
-    assert!(!overlay_style_classic(&s), "quick is the default");
-    assert_eq!(boot_from(&s).known(SettingId::MenuStyle), Some(value::STYLE_QUICK));
-
-    assert_eq!(change(&mut s, SettingId::MenuStyle, value::STYLE_CLASSIC), Ok(Takes::Now));
-    assert!(kept(&path, "settings.ini").lines().any(|l| l.trim() == "overlay_style = classic"));
-    assert!(larp_gpu::overlay::ingame::classic(), "F10 goes to the full menu at once");
-    let next = fresh(path.clone());
-    assert!(overlay_style_classic(&next));
-    assert_eq!(boot_from(&next).known(SettingId::MenuStyle), Some(value::STYLE_CLASSIC));
-
-    assert_eq!(change(&mut s, SettingId::MenuStyle, value::STYLE_QUICK), Ok(Takes::Now));
-    let ini = kept(&path, "settings.ini");
-    assert!(ini.lines().any(|l| l.trim() == "overlay_style = quick"), "{ini}");
-    assert!(!ini.contains("classic"), "{ini}");
-    assert!(!larp_gpu::overlay::ingame::classic());
-    assert!(!overlay_style_classic(&fresh(path)));
-    assert_eq!(apply(&mut s, SettingId::MenuStyle, 2), Err(HostError::Rejected));
-
-    for style in ["classic", "new"] {
-        let mut full = fresh(s.path.clone());
-        menu::set_value(&mut full, "style", Some(style));
-        change(&mut full, SettingId::MenuStyle, value::STYLE_CLASSIC).unwrap();
-        full.menu.open = true;
-        menu::step(&mut full, menu::CONFIRM, true, &[]);
-        assert!(full.menu.open_quick, "{style} must request an immediate handoff");
-        assert!(!overlay_style_classic(&full));
-        full.menu.open_quick = false;
-        menu::step(&mut full, menu::RESET, true, &[]);
-        assert!(!full.menu.open_quick, "reset must leave the full menu open");
-        menu::step(&mut full, menu::CONFIRM, true, &[]);
-        assert!(full.menu.open_quick, "confirm on Quick must hand off");
-        menu::close(&mut full);
-    }
-
-    for (text, classic) in [("overlay_style = classic", true), ("overlay_style = default", false), ("overlay_style = sideways", false)] {
-        assert_eq!(saved_classic(&file::File::parse(text)), classic, "{text}");
-    }
+    std::fs::write(&path, "[picture]\noverlay_style = classic\n").unwrap();
+    std::fs::write(path.with_file_name("menu_style.ini"), "style = classic\n").unwrap();
+    let s = fresh(path);
+    assert!(!overlay_style_classic(&s), "F10 opens the quick panel whatever was saved");
+    assert!(!saved_classic(&s.file));
+    assert!(!menu::classic(&s), "the full menu always has the new look");
 }
 
 #[test]
@@ -336,7 +305,7 @@ fn rows_the_environment_fixes_are_reported_fixed() {
     for id in [SettingId::Refresh, SettingId::Upscaler, SettingId::RayReconstruction] {
         assert!(fixed(&s, id), "{id:?}");
     }
-    assert!(!fixed(&s, SettingId::DlssPreset), "a row with no backing is never fixed");
+    assert!(!fixed(&s, SettingId::DlssPreset), "fixed only by LARP_DLSS_PRESET");
 }
 
 #[test]
@@ -429,4 +398,75 @@ fn texture_detail_and_the_rr_mode_fixed_by_the_environment_are_refused() {
     let shown = boot_from(&s);
     assert_eq!(shown.get(SettingId::TextureDetail), 1, "the overlay shows what LARP_TEXTURE_DETAIL set");
     assert_eq!(shown.get(SettingId::RrMode), 4, "the overlay shows what LARP_DLSS_RR_SCALE set");
+}
+
+/// larp-brutal: every row of the quick panel, every value, from a clean file: the change is taken, kept,
+/// shown back the same in this run and at the next start, and for a row of the layer's options it writes
+/// what the full menu writes for the same choice.
+#[test]
+fn every_quick_row_and_value_does_what_the_full_menu_does() {
+    use super::{Link, link, shown};
+    let mut failures = Vec::new();
+    for id in SettingId::ALL {
+        if matches!(link(id), Link::Unbacked) {
+            continue;
+        }
+        let count = id.spec().options.len();
+        if let Link::Opt { picks, .. } = link(id) {
+            if picks.len() != count {
+                failures.push(format!("{id:?}: {} picks for {count} rows", picks.len()));
+            }
+        }
+        for v in 0..count as u8 {
+            let dir = scratch(&format!("every-{id:?}-{v}"));
+            let path = dir.join("settings.ini");
+            let mut s = fresh(path.clone());
+            if id == SettingId::RayReconstruction {
+                change(&mut s, SettingId::Upscaler, 0).expect("dlss");
+            }
+            if let Err(e) = change(&mut s, id, v) {
+                failures.push(format!("{id:?}={v}: refused {e:?}"));
+                continue;
+            }
+            if id != SettingId::Upscaler {
+                if shown(&s, id) != Some(v) {
+                    failures.push(format!("{id:?}={v}: shows {:?} after the change", shown(&s, id)));
+                }
+                let next = boot_from(&fresh(path.clone()));
+                if next.known(id) != Some(v) {
+                    failures.push(format!("{id:?}={v}: the next start shows {:?}", next.known(id)));
+                }
+            }
+            if let Link::Opt { key, picks } = link(id) {
+                let full_path = scratch(&format!("every-full-{id:?}-{v}")).join("settings.ini");
+                let mut full = fresh(full_path.clone());
+                let o = full.opts.iter().position(|o| o.def.key == key).expect("option");
+                let pick = match picks[usize::from(v)] {
+                    "" => None,
+                    text => match full.opts[o].def.choices.iter().position(|c| c.text == text) {
+                        Some(i) => Some(i),
+                        None => {
+                            failures.push(format!("{id:?}={v}: `{text}` is no choice of {key}"));
+                            continue;
+                        }
+                    },
+                };
+                menu::change(&mut full, o, pick);
+                let plain = |text: String| {
+                    text.lines().filter(|l| !l.trim().ends_with("= default")).collect::<Vec<_>>().join("\n").trim().to_owned()
+                };
+                let (quick_ini, full_ini) = (kept(&path, "settings.ini"), kept(&full_path, "settings.ini"));
+                let (quick_ini, full_ini) = (plain(quick_ini), plain(full_ini));
+                let full_ini = if full_ini.is_empty() { "[picture]".to_owned() } else { full_ini };
+                let quick_ini = if quick_ini.is_empty() { "[picture]".to_owned() } else { quick_ini };
+                if quick_ini != full_ini {
+                    failures.push(format!("{id:?}={v}: quick wrote {quick_ini:?}, the full menu {full_ini:?}"));
+                }
+                if s.opts[o].running != full.opts[o].running || s.opts[o].queued != full.opts[o].queued {
+                    failures.push(format!("{id:?}={v}: given to the game differently from the full menu"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -7,6 +7,21 @@ Ported pieces name the VODKA commit they come from.
 - Frame generation on an RTX 40 with the built-in MFG unlock always runs on larp's own NGX path (Streamline is not
   loaded there), so 2x to 6x change from F10 while playing, as in VODKA. 0.1.2 picked that path only when started
   at 3x or more; started at 2x it stayed on Streamline, which cannot go past 2x on these cards.
+- F10 checked row by row, by keys and by clicks, in the game and in tests; what did not change now does:
+  - Clicks: the quick panel read the mouse button by its state, so a click could be missed or, with the window's
+    own messages, counted twice; its clicks now come from the window's button messages, once each and in order.
+  - Start options the launcher sets (DLSS Preset, Streamline Frame Gen, RT denoiser tuning, HDR Output, Button
+    Prompts) were locked in F10 when the game started from the launcher, so a change there did nothing. F10 now
+    reads and writes them in the launcher's options.ini (a tool's run: its own copy), so both show the same and
+    the next start takes F10's choice; only a variable env.ini sets stays fixed.
+  - DLSS Preset had nothing behind it (every change failed). It is now LARP_DLSS_PRESET at the next start:
+    Default (M), J, K, L, M.
+  - Each change F10 makes is logged as the full menu's are (`settings overlay: <row> -> <value>`), and the quick
+    panel's opening and closing.
+- Panel colour Black was kept only until the game closed: the next start showed the classic grey again.
+- The classic menus are gone: the full menu's "Menu style: classic" (the old text panel, which could not be left)
+  and "In-game menu style: Classic full menu" (F10 opening the full menu). F10 opens the quick panel; Shift+F10
+  or its "Full menu" button the full menu, always in its new look. A saved classic style is not taken.
 
 ## brutal-0.1.2
 - Frame generation 3x to 6x on RTX 40: Streamline holds these cards to 2x whatever the built-in MFG unlocker

@@ -1017,12 +1017,10 @@ fn parse_overlay_style(value: &str) -> Option<bool> {
     }
 }
 
-fn saved_classic(file: &file::File) -> bool {
-    file.entries()
-        .filter(|e| e.key.eq_ignore_ascii_case(OVERLAY_STYLE))
-        .filter_map(|e| parse_overlay_style(e.value))
-        .last()
-        .unwrap_or(false)
+/// larp-brutal: F10 always opens the quick panel (Shift+F10 or its button the full menu); a saved
+/// `overlay_style = classic` from before is not taken.
+fn saved_classic(_file: &file::File) -> bool {
+    false
 }
 
 fn overlay_style_classic(s: &State) -> bool {

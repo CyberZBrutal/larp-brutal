@@ -895,6 +895,7 @@ pub(crate) const MENU_VARS: [(&str, &str, fn(&str) -> Option<&'static str>); 14]
         _ => None,
     }),
     ("panel_color", "LARP_PANEL_COLOR", |v| match v {
+        "black" => Some("black"),
         "plum" => Some("plum"),
         "graphite" => Some("graphite"),
         "navy" => Some("navy"),
@@ -908,12 +909,20 @@ pub(crate) const MENU_VARS: [(&str, &str, fn(&str) -> Option<&'static str>); 14]
     }),
 ];
 
-const SHEET_VARS: [(&str, &str, fn(&str) -> Option<&'static str>); 2] = [
+const SHEET_VARS: [(&str, &str, fn(&str) -> Option<&'static str>); 3] = [
     ("hdr", "LARP_HDR", |v| (v == "1").then_some("1")),
     ("rt_ultra", "LARP_RT_ULTRA", |v| match v {
         "crisp" => Some("crisp"),
         "max" => Some("max"),
         "auto" => Some("auto"),
+        _ => None,
+    }),
+    // larp-brutal: F10 > Upscaling > DLSS Preset.
+    ("dlss_preset", "LARP_DLSS_PRESET", |v| match v {
+        "j" => Some("J"),
+        "k" => Some("K"),
+        "l" => Some("L"),
+        "m" => Some("M"),
         _ => None,
     }),
 ];

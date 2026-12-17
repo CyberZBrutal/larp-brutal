@@ -228,9 +228,10 @@ pub(super) fn write_value(s: &mut State, key: &str, to: Option<&str>) -> std::io
     save(&super::menu_path(&s.path), &text)
 }
 
-/// Whether the classic panel is shown: it is unless the menu file asks for the new look.
-pub(super) fn classic(s: &State) -> bool {
-    value(s, "style").as_deref() != Some("new")
+/// Whether the classic panel is shown. larp-brutal: never; the full menu always has the new look
+/// (the classic text panel could be picked and not left), whatever the menu file says.
+pub(super) fn classic(_s: &State) -> bool {
+    false
 }
 
 /// The console chosen for the next start (true: Series S).

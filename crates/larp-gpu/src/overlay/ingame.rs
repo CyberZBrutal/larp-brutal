@@ -1,4 +1,4 @@
-use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
+﻿use std::sync::atomic::Ordering::{AcqRel, Acquire, Relaxed, Release};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
@@ -230,6 +230,10 @@ pub fn route_pointer(x: f32, y: f32, client: (f32, f32), down: Option<bool>) -> 
         None => InputKind::PointerMove { x, y },
         Some(down) => InputKind::PointerButton { x, y, down, displayed: o.displayed.unwrap_or(Stamp { epoch: 0, revision: 0 }) },
     };
+    if down == Some(true) {
+        let on = o.shell.hit_at(x, y);
+        tracing::debug!(x, y, ?on, "in-game overlay: click");
+    }
     let routed = o.shell.handle(InputEvent { t: now(), kind }, &mut *o.host);
     publish(state.as_ref());
     Some(routed)
@@ -543,7 +547,10 @@ fn publish(state: Option<&Ingame>) {
     PAD_CHORD.store(pad_chord, Relaxed);
     TICK_ACTIVE.store(tick_active, Release);
     WANTED.store(wanted, Release);
-    OPEN.store(open, Release);
+    if OPEN.swap(open, AcqRel) != open {
+        let focused = state.and_then(|o| o.shell.focused()).map_or("-", |id| id.spec().label);
+        tracing::info!("in-game overlay: quick panel {} (row {focused})", if open { "open" } else { "closed" });
+    }
 }
 
 fn now_nanos() -> u64 {
