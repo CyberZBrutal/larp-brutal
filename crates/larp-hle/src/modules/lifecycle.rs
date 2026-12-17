@@ -503,8 +503,6 @@ fn end() {
     super::gameinput::shutdown();
     // Drain async frame-meter reports before saving caches or flushing logs.
     larp_gpu::finish_meter_reports();
-    // Restore Windows HDR state if hdrauto enabled it for this run.
-    larp_gpu::hdrauto::restore();
     // Compiled host pipelines kept for the next run.
     larp_gpu::pipeline::save_pipeline_cache();
     write_profile();

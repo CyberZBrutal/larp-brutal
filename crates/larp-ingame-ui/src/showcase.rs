@@ -3,7 +3,7 @@ use larp_ui::primitives::{FramePacket, OutputSpec, PacketError};
 use larp_ui::text::TextSystem;
 
 use crate::bundle::BundleNotice;
-use crate::host::{DisplayInfo, HostError, OverlayHost, ToastKind};
+use crate::host::{DisplayInfo, HostError, LockNote, OverlayHost, ToastKind};
 use crate::input::{InputEvent, InputKind, Key, PadButton, PadFamily};
 use crate::settings::{SettingId, Settings, When, value};
 use crate::shell::{OverlayShell, node};
@@ -32,6 +32,7 @@ pub struct RecordingHost {
     pub refuse_full_menu: bool,
     pub held: Option<Settings>,
     pub fixed: Vec<SettingId>,
+    pub notes: Vec<(SettingId, LockNote)>,
     pub bundles: usize,
     pub refuse_bundle: bool,
     pub bundle_done: Option<BundleNotice>,
@@ -104,6 +105,10 @@ impl OverlayHost for RecordingHost {
 
     fn fixed(&self, id: SettingId) -> bool {
         self.fixed.contains(&id)
+    }
+
+    fn lock_note(&self, id: SettingId) -> Option<LockNote> {
+        self.notes.iter().find(|(n, _)| *n == id).map(|&(_, note)| note)
     }
 
     fn request_bug_bundle(&mut self) -> Result<(), HostError> {

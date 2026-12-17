@@ -339,7 +339,6 @@ $spec = [ordered]@{
     frame_warp      = @('off', '^(on|off)$', 'on or off')
     reflex2         = @('off', '^(off|native|ngx|on)$', 'off, native or ngx')
     # (Missing from this list until 11 Dec: the launcher's Windows HDR switch was passed over, always on.)
-    hdr_auto        = @('on', '^(on|off)$', 'on or off')
     # The launcher's own (its language, the NVIDIA profile it writes): not used here, but listed, as the launcher
     # saves only the options this list names (Get-InstallOptionNames): before 11 Dec they were lost at every start.
     launcher_language = @('auto', '^(auto|en|de|fr|es|pt-BR|it|pl|tr|ru|ja|ko|zh-CN|zh-TW)$', 'auto or a language tag')
@@ -425,7 +424,7 @@ $spec = [ordered]@{
     vram_limit      = @('menu', '^(menu|off|90|85|80|75|70|65|60|55|50)$', 'menu, off or a share from 50 to 90 (as 80)')
 }
 # Options earlier packages wrote that no longer do anything: read and passed over.
-$gone = @('opt_null_skip', 'weather')
+$gone = @('opt_null_skip', 'weather', 'hdr_auto')
 $ini = Join-Path $here 'options.ini'
 # Options the game's settings file (F10) now owns: moved there once, so F10 can change them again.
 . (Join-Path $bin 'gamesettings.ps1')
@@ -998,7 +997,7 @@ Get-ChildItem env:LARP_* | Where-Object {
     $_.Name -notin $runtimeDefaults.Keys -and $_.Name -notin @(
         'LARP_HDR_VIGNETTE', 'LARP_CONTROLS', 'LARP_OWNED', 'LARP_FRAME_PACING', 'LARP_FRAME_PACING_FPS', 'LARP_FRAME_CAP', 'LARP_CORES',
         'LARP_MIXED_INPUT', 'LARP_DOF', 'LARP_SKIP_PIPELINES', 'LARP_RECOMP', 'LARP_TTAS_SPINFIX', 'LARP_TEXTURE_BIAS', 'LARP_HDR_SHOTS', 'LARP_HDR',
-        'LARP_HDR_AUTO', 'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP',
+        'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP',
         'LARP_MFG_UNLOCKER', 'LARP_MFG_UNLOCKER_DLL', 'LARP_FRAME_GENERATOR', 'LARP_FG_BACKEND',
         'LARP_RESOLUTION', 'LARP_DLSS_RR_SCALE',
         'LARP_AUDIO_LOGICAL_CAP', 'LARP_AUDIO_MIXER_DEMOTE', 'LARP_AUDIO_PACER_HIRES', 'LARP_AUDIO_PRIO',
@@ -1399,8 +1398,6 @@ if (-not $env:LARP_HDR_SHOTS) { $env:LARP_HDR_SHOTS = Join-Path $here 'hdrcalibr
 function Set-HdrEnvironment($Options) {
     if (-not $env:LARP_HDR -and $Options['hdr'] -eq 'on') { $env:LARP_HDR = '1' }
     if (([string]$env:LARP_HDR).Trim() -notin @('1', 'true', 'on')) { return }
-    # Windows HDR switched on for the game and off after it, unless asked to leave it as it is.
-    if (-not $env:LARP_HDR_AUTO -and $Options['hdr_auto'] -eq 'off') { $env:LARP_HDR_AUTO = '0' }
     if (-not $env:LARP_HDR_PAPER_WHITE) { $env:LARP_HDR_PAPER_WHITE = $Options['hdr_paper_white'] }
     if (-not $env:LARP_HDR_MAX_NITS -and $Options['hdr_max_nits'] -ne 'display') { $env:LARP_HDR_MAX_NITS = $Options['hdr_max_nits'] }
     if (-not $env:LARP_HDR_TONEMAP) { $env:LARP_HDR_TONEMAP = $Options['hdr_tonemap'] }

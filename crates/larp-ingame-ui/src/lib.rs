@@ -15,7 +15,7 @@ pub mod telemetry;
 
 pub use bundle::BundleNotice;
 pub use conflict::{Conflict, ConflictSet};
-pub use host::{DisplayInfo, GamePauseState, HostError, OverlayHost, ToastKind};
+pub use host::{DisplayInfo, GamePauseState, HostError, LockNote, OverlayHost, ToastKind};
 pub use input::{
     Device, InputController, InputEvent, InputKind, Key, Owner, PadButton, PadFamily, Replay,
     Replays, Routed, Verdict,

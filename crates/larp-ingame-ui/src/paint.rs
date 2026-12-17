@@ -5,7 +5,7 @@ use larp_ui::views::{Painter, SHEET_MAX_W, SHEET_MIN_W};
 
 use crate::bundle;
 use crate::conflict::ConflictSet;
-use crate::host::{DisplayInfo, ToastKind};
+use crate::host::{DisplayInfo, LockNote, ToastKind};
 use crate::input::Device;
 use crate::line::Line;
 use crate::restart::PendingSet;
@@ -123,6 +123,8 @@ pub struct View {
     pub settings: Settings,
     pub effective: [When; SETTING_COUNT],
     pub locked: u32,
+    /// Why a locked row is locked, where the host said (see [`LockNote`]).
+    pub notes: [Option<LockNote>; SETTING_COUNT],
     pub display: DisplayInfo,
     pub sheet: f32,
     pub sheet_open: bool,
@@ -326,7 +328,7 @@ fn sheet(p: &mut Painter, v: &View) {
     p.pop_clip();
 
     if let Some(id) = explained {
-        blurb_card(p, id, Rect::new(x - 12.0, blurb_y, right - x + 24.0, BLURB_H));
+        blurb_card(p, id, v.notes[id.index()], Rect::new(x - 12.0, blurb_y, right - x + 24.0, BLURB_H));
     }
     if !v.conflicts.is_empty() {
         conflict_card(p, v, Rect::new(x - 12.0, card_y, right - x + 24.0, CARD_H));
@@ -480,15 +482,16 @@ fn rate_badge(p: &mut Painter, v: &View, right: f32, baseline: f32) -> f32 {
     )
 }
 
-fn blurb_card(p: &mut Painter, id: SettingId, r: Rect) {
+fn blurb_card(p: &mut Painter, id: SettingId, note: Option<LockNote>, r: Rect) {
     p.rect(r, WHITE, 0.0);
     sunken(p, r);
     p.push_clip(r);
     let spec = id.spec();
     let x = r.x + 16.0;
     p.text(spec.label, x, r.y + 28.0, ty::LABEL, vd::TEXT_PRIMARY, false);
-    p.text(spec.blurb[0], x, r.y + 52.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
-    p.text(spec.blurb[1], x, r.y + 74.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
+    let lines = note.map_or(spec.blurb, |n| n.why);
+    p.text(lines[0], x, r.y + 52.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
+    p.text(lines[1], x, r.y + 74.0, ty::CAPTION, vd::TEXT_SECONDARY, false);
     p.pop_clip();
 }
 
@@ -629,7 +632,7 @@ fn rows(p: &mut Painter, v: &View, x: f32, right: f32, scroll: f32) {
         let locked = v.locked & 1 << id.index() != 0;
         let when = v.effective[id.index()];
         let (wc, badge) = if locked {
-            (vd::TEXT_TERTIARY, LOCKED)
+            (vd::TEXT_TERTIARY, v.notes[id.index()].map_or(LOCKED, |n| n.badge))
         } else {
             (when_color(when), when.badge())
         };
@@ -1789,6 +1792,25 @@ mod tests {
             }
         }
         assert!(wide.is_empty(), "wider than the card's {inner}: {wide:#?}");
+    }
+
+    #[test]
+    fn every_lock_note_fits_its_row_and_card_in_the_narrowest_box() {
+        use larp_ui::primitives::{FramePacket, OutputSpec};
+        use larp_ui::text::TextSystem;
+        let mut packet = FramePacket::with_capacity();
+        let mut text = TextSystem::new();
+        packet.reset(OutputSpec::new(1920, 1080, 1), 1);
+        let mut p = Painter::new(&mut packet, &mut text);
+        let inner = SHEET_MIN_W - 2.0 * PAD + 24.0 - 32.0;
+        for note in [LockNote::NEEDS_WINDOWS_HDR, LockNote::NO_HDR_MONITOR] {
+            let badge = p.measure(note.badge, ty::OVERLINE, false);
+            assert!(badge + 13.0 < SHEET_MIN_W - 2.0 * PAD, "{}: {badge}", note.badge);
+            for line in note.why {
+                let w = p.measure(line, ty::CAPTION, false);
+                assert!(w <= inner, "{line}: {w} > {inner}");
+            }
+        }
     }
 
     #[test]

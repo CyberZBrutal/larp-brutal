@@ -235,14 +235,7 @@ pub fn run(
         }
     }
     let _pad_release = PadReleaseGuard;
-    struct HdrAutoGuard;
-    impl Drop for HdrAutoGuard {
-        fn drop(&mut self) {
-            larp_gpu::hdrauto::restore();
-        }
-    }
     larp_gpu::hdrauto::start();
-    let _hdr_auto = HdrAutoGuard;
     struct SessionTelemetry;
     impl Drop for SessionTelemetry {
         fn drop(&mut self) {

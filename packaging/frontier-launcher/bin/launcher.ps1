@@ -284,7 +284,7 @@ function Write-Options($values) {
     # (The weather fix is always on now: its old option goes.) And the lines of one or two
     # letters an older launcher wrote before 10 Dec ("v = i", "g = t": a list of mod names flattened), which every
     # save after kept and every update carried over, so launch.ps1 warned of them at each start (11 Dec).
-    $kept = @($lines | Where-Object { $_.ToLowerInvariant() -cnotmatch '^\s*(opt_null_skip|weather)\s*=' -and $_ -cnotmatch '^\s*[A-Za-z0-9_]{1,2}\s*=' })
+    $kept = @($lines | Where-Object { $_.ToLowerInvariant() -cnotmatch '^\s*(opt_null_skip|weather|hdr_auto)\s*=' -and $_ -cnotmatch '^\s*[A-Za-z0-9_]{1,2}\s*=' })
     Set-Content -LiteralPath $ini -Value $kept -Encoding utf8
 }
 
@@ -1619,6 +1619,54 @@ function Test-HdrDisplay([switch]$Again) {
     $script:hdrDisplay = $false
     $false
 }
+# larp-brutal: Windows HDR on the game's monitor, read only: 'on', 'off', 'none' (the monitor cannot show HDR) or
+# '' (not read). larp never switches Windows HDR (it did, for the game: that changed it for other games too, and a
+# game that did not end cleanly left it on); HDR10 output is offered only while Windows has HDR on.
+if (-not ('LarpWindowsHdr' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class LarpWindowsHdr {
+    [StructLayout(LayoutKind.Sequential)] struct LUID { public uint Low; public int High; }
+    [StructLayout(LayoutKind.Sequential)] struct PATH { public LUID sa; public uint sid, sm, sf; public LUID ta; public uint tid, r0, r1, r2, r3, r4, r5, r6, r7, r8, flags; }
+    [StructLayout(LayoutKind.Sequential, Size = 64)] struct MODE { public uint a; }
+    [StructLayout(LayoutKind.Sequential)] struct HEAD { public uint type, size; public LUID adapter; public uint id; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SRCNAME { public HEAD h; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string name; }
+    [StructLayout(LayoutKind.Sequential)] struct COLORINFO { public HEAD h; public uint value, enc, bits; }
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint f, out uint np, out uint nm);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint f, ref uint np, [Out] PATH[] p, ref uint nm, [Out] MODE[] m, IntPtr t);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref SRCNAME p);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref COLORINFO p);
+    public static string State(string device) {
+        uint np, nm;
+        if (GetDisplayConfigBufferSizes(2, out np, out nm) != 0) return "";
+        var paths = new PATH[np]; var modes = new MODE[nm];
+        if (QueryDisplayConfig(2, ref np, paths, ref nm, modes, IntPtr.Zero) != 0) return "";
+        for (int i = 0; i < np; i++) {
+            var s = new SRCNAME(); s.h.type = 1; s.h.size = (uint)Marshal.SizeOf(typeof(SRCNAME)); s.h.adapter = paths[i].sa; s.h.id = paths[i].sid;
+            if (DisplayConfigGetDeviceInfo(ref s) != 0 || !string.Equals(s.name, device, StringComparison.OrdinalIgnoreCase)) continue;
+            var c = new COLORINFO(); c.h.type = 9; c.h.size = (uint)Marshal.SizeOf(typeof(COLORINFO)); c.h.adapter = paths[i].ta; c.h.id = paths[i].tid;
+            if (DisplayConfigGetDeviceInfo(ref c) != 0) return "";
+            if ((c.value & 2) != 0) return "on";
+            return (c.value & 1) != 0 ? "off" : "none";
+        }
+        return "";
+    }
+}
+'@ -ErrorAction SilentlyContinue
+}
+function Get-WindowsHdr {
+    $device = if ($choices.Contains('monitor')) { [string](Get-Choice 'monitor') } else { '' }
+    if (-not $device -or $device -eq 'primary') { $device = [System.Windows.Forms.Screen]::PrimaryScreen.DeviceName }
+    try { [LarpWindowsHdr]::State($device) } catch { '' }
+}
+# What to say under HDR10 output while Windows HDR keeps it off; '' while it is on (or not read).
+function Get-WindowsHdrNote([string]$state) {
+    switch ($state) {
+        'off' { 'Windows HDR is off for this monitor, so HDR10 output is off. Turn it on (Win+Alt+B, or Settings > System > Display > Use HDR) to enable it: larp never switches it.' }
+        'none' { 'This monitor cannot show HDR (Windows says so): the game runs in SDR.' }
+        default { '' }
+    }
+}
 function Start-HdrView($control, [string]$watch) { $null }
 function Stop-HdrView($proc) { if ($proc) { try { if (-not $proc.HasExited) { $proc.Kill() } } catch { } } }
 function Set-HdrWatch([string]$watch, [string]$path) {
@@ -2502,8 +2550,7 @@ $script:loadingPreset = $false
 $cConsole.Add_SelectedIndexChanged({ Update-Ultra })
 $script:col = 570; $script:y = $ultra.Top + 66
 Add-Heading 'HDR'
-Add-Choice 'hdr' 'HDR10 output' @(@('Off (SDR)', 'off'), @('On', 'on')) 'off' 'Presents in HDR10 when Windows'' HDR is on for the monitor. Only then does the game offer its own HDR mode and HDR menu (in its Display settings). Off: SDR, as before.' | Out-Null
-Add-Choice 'hdr_auto' 'Windows HDR for the game' @(@('On: switched on for the game, off after (default)', 'on'), @('Off: as Windows has it', 'off')) 'on' 'With HDR10 output on: Windows'' HDR is switched on for the game''s monitor when the game starts (if the monitor can show HDR and it is off) and off again when the game ends. After RHI''s HDR Auto-Toggle.' | Out-Null
+Add-Choice 'hdr' 'HDR10 output' @(@('Off (SDR)', 'off'), @('On', 'on')) 'off' 'Presents in HDR10. Offered only while Windows'' HDR is on for the monitor (larp never switches it). Only then does the game offer its own HDR mode and HDR menu (in its Display settings). Off: SDR, as before.' | Out-Null
 $hdrNoteY = $script:y
 Start-Group
 Add-Choice 'hdr_paper_white' 'Menu and HUD brightness' @(@('150 nits', '150'), @('100 nits', '100'), @('200 nits', '200'), @('250 nits', '250'), @('300 nits', '300')) '150' 'The brightness of the menus, HUD and larp''s panels over HDR (paper white).' | Out-Null
@@ -2533,8 +2580,41 @@ Add-Label 'Each F11 also saves the picture to the screenshots folder: an HDR .jx
 $script:y += 80
 $hdrGroup = Stop-Group
 $hdrOffNote = Add-Label 'Turn HDR10 output on for its tone mapping and grading (RenoDX''s controls).' $hdrNoteY 580 540 $true 20
-function Update-HdrGroup { $on = (Get-Choice 'hdr') -eq 'on'; Set-GroupVisible $hdrGroup $on; $hdrOffNote.Visible = -not $on }
+$hdrOffText = $hdrOffNote.Text
+# larp-brutal: HDR10 output greyed, and off, while Windows HDR is off for the game's monitor (read again every 2 s,
+# so turning it on in Windows, Win+Alt+B included, frees it with the launcher open).
+function Update-HdrGroup {
+    if ($script:hdrUpdating) { return }
+    $script:hdrUpdating = $true
+    try {
+        $why = Get-WindowsHdrNote (Get-WindowsHdr)
+        $choices['hdr'].Enabled = -not $why
+        # (Its index set here: this runs as the page is built too, before Set-ChoiceValue is defined.)
+        if ($why -and (Get-Choice 'hdr') -eq 'on') {
+            $c = $choices['hdr']
+            for ($i = 0; $i -lt $c.Tag.Count; $i++) { if ($c.Tag[$i][1] -eq 'off') { $c.SelectedIndex = $i; break } }
+        }
+        $on = (Get-Choice 'hdr') -eq 'on'; Set-GroupVisible $hdrGroup $on
+        $hdrOffNote.Text = if ($why) { $why } else { $hdrOffText }
+        $hdrOffNote.Height = if ($why) { 36 } else { 20 }
+        $hdrOffNote.ForeColor = if ($why) { $Theme.Text } else { $Theme.Muted }
+        $hdrOffNote.Visible = -not $on
+    } finally { $script:hdrUpdating = $false }
+}
 $choices['hdr'].Add_SelectedIndexChanged({ Update-HdrGroup })
+if ($choices.Contains('monitor')) { $choices['monitor'].Add_SelectedIndexChanged({ Update-HdrGroup }) }
+$script:windowsHdrSeen = Get-WindowsHdr
+$windowsHdrTimer = New-Object System.Windows.Forms.Timer
+$windowsHdrTimer.Interval = 2000
+$windowsHdrTimer.Add_Tick({
+    $now = Get-WindowsHdr
+    if ($now -eq $script:windowsHdrSeen) { return }
+    $script:windowsHdrSeen = $now
+    Update-HdrGroup
+    if (Get-Command Update-WizardHdr -ErrorAction SilentlyContinue) { Update-WizardHdr }
+})
+$windowsHdrTimer.Start()
+$form.Add_FormClosed({ $windowsHdrTimer.Stop() })
 Update-HdrGroup
 
 # ================= Input =================
@@ -5889,6 +5969,17 @@ function Set-WizardGraphicsValues([int]$n) {
 $p = New-WizardStep 'hdr'
 $wzSdr = New-WizardButton $p 'Off: SDR (any monitor)' 0 0 620 { Set-ChoiceValue 'hdr' 'off'; Show-WizardStep (Get-WizardNext) } $true
 $wzHdr = New-WizardButton $p 'On: HDR10 (an HDR monitor, with Windows'' HDR on)' 0 72 620 { Set-ChoiceValue 'hdr' 'on'; Show-WizardStep (Get-WizardNext) } $true
+# larp-brutal: On greyed while Windows HDR is off for the monitor, with what to do.
+$wzHdrNote = New-Object System.Windows.Forms.Label
+$wzHdrNote.Location = New-Object System.Drawing.Point(0, 144); $wzHdrNote.Size = New-Object System.Drawing.Size(620, 44)
+$wzHdrNote.ForeColor = $Theme.Text; $wzHdrNote.Visible = $false
+$p.Controls.Add($wzHdrNote)
+function Update-WizardHdr {
+    $why = Get-WindowsHdrNote (Get-WindowsHdr)
+    $wzHdr.Enabled = -not $why
+    $wzHdrNote.Text = $why; $wzHdrNote.Visible = [bool]$why
+}
+Update-WizardHdr
 
 # HDR on: RenoDX's tone mapping and grading, each row the same option as the Display tab's (the launcher's
 # own in options.ini, the game's in its settings file), beside a reference picture from the game
@@ -7010,6 +7101,7 @@ function Show-WizardStep([string]$id, [bool]$back = $false) {
     $wizard.SuspendLayout()
     try {
         Set-WizardBackdrop
+        if ($id -eq 'hdr') { Update-WizardHdr }
         foreach ($k in $wzSteps.Keys) { $wzSteps[$k].Visible = $k -eq $id }
         $script:wzAt = $id
         Update-WizardStep
@@ -7249,7 +7341,8 @@ $driveTimer.Add_Tick({
                     $k, $v = $rest -split '\s+', 2
                     if (-not $choices.Contains($k)) { "no option $k" } else { Set-ChoiceValue $k $v; [void](Save-Choices); "set $k = $(Get-Choice $k)" }
                 }
-                'get' { if ($choices.Contains($rest)) { "get $rest = $(Get-Choice $rest)" } else { "no option $rest" } }
+                'get' { if ($choices.Contains($rest)) { "get $rest = $(Get-Choice $rest)$(if (-not $choices[$rest].Enabled) { ' (greyed)' })" } else { "no option $rest" } }
+                'hdrnote' { "hdr note: $(if ($hdrOffNote.Visible) { $hdrOffNote.Text } else { '(hidden)' }); wizard On enabled: $($wzHdr.Enabled)" }
                 'close' { if ($top -ne $form) { $top.Close(); "closed $($top.Text)" } else { 'no dialog' } }
                 default { "unknown $l" }
             }

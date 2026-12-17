@@ -1,6 +1,6 @@
 use larp_game::settings::When;
 use larp_ingame_ui::settings::value;
-use larp_ingame_ui::{BundleNotice, DisplayInfo, HostError, OverlayHost, SettingId, Settings, ToastKind, When as Takes};
+use larp_ingame_ui::{BundleNotice, DisplayInfo, HostError, LockNote, OverlayHost, SettingId, Settings, ToastKind, When as Takes};
 
 use super::{Opt, Pick, State, extra, menu, state};
 
@@ -161,6 +161,9 @@ fn rr_text(s: &State, v: u8) -> Result<Option<&'static str>, HostError> {
 }
 
 fn apply(s: &mut State, id: SettingId, v: u8) -> Result<Takes, HostError> {
+    if lock_note(id).is_some() {
+        return Err(HostError::Rejected);
+    }
     match link(id) {
         Link::Unbacked => Err(HostError::Unavailable),
         Link::Opt { key, picks } => {
@@ -211,6 +214,10 @@ fn persist(s: &mut State, id: SettingId, v: u8) -> Result<(), HostError> {
 
 fn shown(s: &State, id: SettingId) -> Option<u8> {
     let index = |i: usize| u8::try_from(i).ok();
+    // Windows HDR off: the game runs in SDR, whatever the file says.
+    if lock_note(id).is_some() {
+        return Some(0);
+    }
     match link(id) {
         Link::Unbacked => None,
         Link::Opt { key, picks } => {
@@ -278,6 +285,27 @@ fn upscaler_index(upscaler: u32) -> Option<u8> {
 fn upscaler_row(text: &str) -> Option<u8> {
     let text = if text == DLSS_RR { DLSS } else { text };
     UPSCALERS.iter().position(|u| *u == text).and_then(|i| u8::try_from(i).ok())
+}
+
+/// larp-brutal: why row `id` cannot be changed now. HDR Output only while Windows HDR is on for the game's
+/// monitor: larp never switches Windows HDR (that changed it for other games too), so the player does.
+fn lock_note(id: SettingId) -> Option<LockNote> {
+    if id != SettingId::Hdr {
+        return None;
+    }
+    #[cfg(test)]
+    {
+        tests::HDR_NOTE.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        use larp_gpu::hdrauto::WindowsHdr;
+        match larp_gpu::hdrauto::windows_hdr() {
+            Some(WindowsHdr::Off) => Some(LockNote::NEEDS_WINDOWS_HDR),
+            Some(WindowsHdr::NotSupported) => Some(LockNote::NO_HDR_MONITOR),
+            Some(WindowsHdr::On) | None => None,
+        }
+    }
 }
 
 /// A variable the user set (env.ini, the command line), not the menu's file nor the launcher's options.
@@ -545,6 +573,10 @@ impl OverlayHost for OverlaySettings {
 
     fn fixed(&self, id: SettingId) -> bool {
         state().as_ref().is_some_and(|s| fixed(s, id))
+    }
+
+    fn lock_note(&self, id: SettingId) -> Option<LockNote> {
+        lock_note(id)
     }
 
     fn request_bug_bundle(&mut self) -> Result<(), HostError> {

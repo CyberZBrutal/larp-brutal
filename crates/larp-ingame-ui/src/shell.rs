@@ -8,7 +8,7 @@ use larp_ui::views::Painter;
 use crate::anim::Anim;
 use crate::bundle;
 use crate::conflict::{Conflict, ConflictSet};
-use crate::host::{DisplayInfo, GamePauseState, HostError, OverlayHost, ToastKind};
+use crate::host::{DisplayInfo, GamePauseState, HostError, LockNote, OverlayHost, ToastKind};
 use crate::input::{Action, Device, Dir, InputController, InputEvent, Replays, RouteCtx, Routed};
 use crate::paint::{self, ROW_H, View};
 use crate::restart::{PendingSet, RestartTracker};
@@ -226,6 +226,7 @@ pub struct OverlayShell {
     focus_visible: bool,
     fps_base: Option<(f32, f64)>,
     locked: u32,
+    notes: [Option<LockNote>; SETTING_COUNT],
     bundle_since: Option<f64>,
 }
 
@@ -278,6 +279,7 @@ impl OverlayShell {
             focus_visible: true,
             fps_base: None,
             locked: 0,
+            notes: [None; SETTING_COUNT],
             bundle_since: None,
         }
     }
@@ -534,9 +536,12 @@ impl OverlayShell {
     }
 
     fn sync_host(&mut self, t: f64, host: &dyn OverlayHost) {
+        for id in SettingId::ALL {
+            self.notes[id.index()] = host.lock_note(id);
+        }
         self.locked = SettingId::ALL
             .into_iter()
-            .filter(|&id| host.fixed(id))
+            .filter(|&id| host.fixed(id) || self.notes[id.index()].is_some())
             .fold(0, |mask, id| mask | 1 << id.index());
         let Some(held) = host.snapshot() else {
             return;
@@ -1030,6 +1035,7 @@ impl OverlayShell {
             settings: self.settings,
             effective: self.effective,
             locked: self.locked,
+            notes: self.notes,
             display: self.display,
             sheet: self.sheet.value(t),
             sheet_open: self.sheet_open,
@@ -2312,6 +2318,36 @@ mod tests {
         let pending = r.shell.pending_restart();
         assert!(pending.contains(SettingId::RtQuality), "a restart chosen before the visit stays pending");
         assert!(!pending.contains(SettingId::Refresh) && !pending.contains(SettingId::UpscaleQuality));
+    }
+
+    #[test]
+    fn a_row_with_a_lock_note_is_greyed_shown_off_and_never_changes() {
+        let id = SettingId::Hdr;
+        let mut r = Rig::quiet();
+        r.host.notes = vec![(id, LockNote::NEEDS_WINDOWS_HDR)];
+        r.open_settled();
+        r.shell.set_tab(Tab::Display, r.t);
+        r.build();
+        let row = node::ROW_BASE + id.index() as u32;
+        assert!(!r.shell.hit_map().iter().any(|h| h.node == row && matches!(h.part, Part::Toggle | Part::StepLeft | Part::StepRight)));
+        assert_eq!(r.shell.view().notes[id.index()], Some(LockNote::NEEDS_WINDOWS_HDR));
+        let before = *r.shell.settings();
+        r.focus(id);
+        for key in [Key::Enter, Key::Right, Key::Left] {
+            r.key(key);
+        }
+        assert_eq!(*r.shell.settings(), before);
+        assert!(r.host.applied.is_empty() && r.host.persisted.is_empty());
+
+        // Windows HDR turned on meanwhile: the next opening reads it again and the row is free.
+        r.host.notes.clear();
+        r.key(Key::F10);
+        r.key(Key::F10);
+        r.advance(1.0);
+        r.shell.set_tab(Tab::Display, r.t);
+        r.build();
+        assert_eq!(r.shell.view().notes[id.index()], None);
+        assert!(r.shell.hit_map().iter().any(|h| h.node == row && h.part == Part::Toggle));
     }
 
     #[test]

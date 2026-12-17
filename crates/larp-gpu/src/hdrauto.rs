@@ -1,10 +1,8 @@
-//! Windows HDR switched on for the game (`LARP_HDR=1`, the launcher's HDR on) on the monitor it shows on
-//! (`LARP_MONITOR`, else the primary), when that monitor can show HDR and Windows has it off; switched off
-//! again when the game ends ([`restore`]), only if this run turned it on. `LARP_HDR_AUTO=0`: left as it is.
-//! After RHI's HDR Auto-Toggle (RankFTW/RHI, GPL-3.0; its `HdrAutoToggle`); written here against Windows'
-//! display-config calls.
+//! Windows HDR on the game's monitor (`LARP_MONITOR`, else the primary), read only. larp-brutal: the game never
+//! switches Windows HDR on or off (that changed it for other games too, and a game that did not end cleanly left
+//! it on); HDR10 output is offered only while Windows has HDR on, and the game runs in SDR otherwise.
+//! Read with Windows' display-config calls, after RHI's HDR Auto-Toggle (RankFTW/RHI, GPL-3.0).
 
-use std::sync::Mutex;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -50,12 +48,6 @@ struct ColorInfo {
 }
 
 #[repr(C)]
-struct ColorState {
-    header: Header,
-    value: u32,
-}
-
-#[repr(C)]
 struct SourceName {
     header: Header,
     name: [u16; 32],
@@ -64,18 +56,13 @@ struct SourceName {
 const QDC_ONLY_ACTIVE_PATHS: u32 = 2;
 const GET_SOURCE_NAME: u32 = 1;
 const GET_ADVANCED_COLOR_INFO: u32 = 9;
-const SET_ADVANCED_COLOR_STATE: u32 = 10;
 
 #[link(name = "user32")]
 unsafe extern "system" {
     fn GetDisplayConfigBufferSizes(flags: u32, paths: *mut u32, modes: *mut u32) -> i32;
     fn QueryDisplayConfig(flags: u32, paths: *mut u32, path: *mut PathInfo, modes: *mut u32, mode: *mut ModeInfo, topology: *mut u32) -> i32;
     fn DisplayConfigGetDeviceInfo(packet: *mut Header) -> i32;
-    fn DisplayConfigSetDeviceInfo(packet: *const Header) -> i32;
 }
-
-/// The target this run switched HDR on for (to switch it off at the end).
-static TURNED_ON: Mutex<Option<(Luid, u32)>> = Mutex::new(None);
 
 /// The active display path whose source is the GDI device `device` (`\\.\DISPLAY1`): its target.
 fn target_of(device: &str) -> Option<(Luid, u32)> {
@@ -114,45 +101,37 @@ fn state(t: (Luid, u32)) -> Option<(bool, bool)> {
     (unsafe { DisplayConfigGetDeviceInfo(&mut c.header) } == 0).then_some((c.value & 1 != 0, c.value & 2 != 0))
 }
 
-fn set(t: (Luid, u32), on: bool) -> bool {
-    let s = ColorState { header: Header { kind: SET_ADVANCED_COLOR_STATE, size: size_of::<ColorState>() as u32, adapter: t.0, id: t.1 }, value: u32::from(on) };
-    // SAFETY: a packet of the size it says.
-    unsafe { DisplayConfigSetDeviceInfo(&s.header) == 0 }
+/// Windows HDR on a monitor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowsHdr {
+    On,
+    Off,
+    /// The monitor cannot show HDR.
+    NotSupported,
 }
 
-/// At the start, before the swap chain is made: Windows HDR on for the game's monitor if the game is to
-/// show HDR, the monitor can, and it is off.
+/// Windows HDR on the game's monitor now; `None` when it could not be read.
+pub fn windows_hdr() -> Option<WindowsHdr> {
+    let device = crate::monitor::device_for_hdr();
+    state(target_of(&device)?).map(|(supported, on)| match (supported, on) {
+        (_, true) => WindowsHdr::On,
+        (true, false) => WindowsHdr::Off,
+        (false, false) => WindowsHdr::NotSupported,
+    })
+}
+
+/// At the start: says what HDR10 output will do, Windows HDR left as it is.
 pub fn start() {
     let hdr = std::env::var("LARP_HDR").is_ok_and(|v| matches!(v.trim(), "1" | "on" | "true"));
-    if !hdr || std::env::var("LARP_HDR_AUTO").is_ok_and(|v| v.trim() == "0") {
+    if !hdr {
         return;
     }
     let device = crate::monitor::device_for_hdr();
-    let Some(t) = target_of(&device) else {
-        tracing::info!(device, "HDR auto-toggle: the monitor's display path not found; Windows HDR left as it is");
-        return;
-    };
-    match state(t) {
-        Some((true, false)) => {
-            if set(t, true) {
-                *TURNED_ON.lock().unwrap_or_else(|e| e.into_inner()) = Some(t);
-                tracing::info!(device, "HDR auto-toggle: Windows HDR switched on for the game (off again when it ends; LARP_HDR_AUTO=0 leaves it)");
-                // The display takes a moment to change mode.
-                std::thread::sleep(std::time::Duration::from_millis(1500));
-            } else {
-                tracing::warn!(device, "HDR auto-toggle: Windows refused to switch HDR on");
-            }
-        }
-        Some((false, _)) => tracing::info!(device, "HDR auto-toggle: this monitor cannot show HDR; the game runs in SDR"),
-        Some((true, true)) => tracing::info!(device, "HDR auto-toggle: Windows HDR already on"),
-        None => tracing::info!(device, "HDR auto-toggle: the monitor's HDR state not read"),
-    }
-}
-
-/// At the end: Windows HDR off again if [`start`] switched it on.
-pub fn restore() {
-    if let Some(t) = TURNED_ON.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        let _ = set(t, false);
+    match windows_hdr() {
+        Some(WindowsHdr::On) => tracing::info!(device, "HDR: Windows HDR is on; HDR10 output"),
+        Some(WindowsHdr::Off) => tracing::warn!(device, "HDR: Windows HDR is off, so the game runs in SDR (turn it on in Windows to use HDR; larp does not change it)"),
+        Some(WindowsHdr::NotSupported) => tracing::info!(device, "HDR: this monitor cannot show HDR; the game runs in SDR"),
+        None => tracing::info!(device, "HDR: the monitor's HDR state not read"),
     }
 }
 
@@ -164,7 +143,6 @@ mod tests {
         assert_eq!(size_of::<super::PathInfo>(), 72);
         assert_eq!(size_of::<super::ModeInfo>(), 64);
         assert_eq!(size_of::<super::ColorInfo>(), 32);
-        assert_eq!(size_of::<super::ColorState>(), 24);
         assert_eq!(size_of::<super::SourceName>(), 84);
     }
 }

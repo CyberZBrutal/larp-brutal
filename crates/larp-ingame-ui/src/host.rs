@@ -16,6 +16,33 @@ impl GamePauseState {
     }
 }
 
+/// Why a row cannot be changed now and what to do about it (larp-brutal): the row is drawn greyed with
+/// `badge` under its name in place of "Set at launch", and `why` in its card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LockNote {
+    pub badge: &'static str,
+    pub why: [&'static str; 2],
+}
+
+impl LockNote {
+    /// HDR Output while Windows HDR is off: larp never switches it, so HDR waits for the player to.
+    pub const NEEDS_WINDOWS_HDR: LockNote = LockNote {
+        badge: "Turn on Windows HDR to enable",
+        why: [
+            "Windows HDR is off, so the game runs in SDR.",
+            "Turn it on (Win+Alt+B), then reopen F10.",
+        ],
+    };
+    /// HDR Output on a monitor that cannot show HDR.
+    pub const NO_HDR_MONITOR: LockNote = LockNote {
+        badge: "This monitor has no HDR",
+        why: [
+            "Windows says this monitor cannot show HDR.",
+            "The game runs in SDR on it.",
+        ],
+    };
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DisplayInfo {
     pub width: u32,
@@ -82,6 +109,12 @@ pub trait OverlayHost {
     /// Whether `id` is fixed for this run outside the sheet, so the sheet shows it locked.
     fn fixed(&self, _id: SettingId) -> bool {
         false
+    }
+
+    /// Why `id` cannot be changed now (larp-brutal): the sheet shows it locked, with this note. Read each time
+    /// the sheet opens.
+    fn lock_note(&self, _id: SettingId) -> Option<LockNote> {
+        None
     }
 
     /// Asks the host for a bug bundle: the next frame's picture, the logs, settings and save, zipped.

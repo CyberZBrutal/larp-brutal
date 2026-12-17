@@ -21,6 +21,15 @@ Ported pieces name the VODKA commit they come from.
     Default (M), J, K, L, M.
   - Each change F10 makes is logged as the full menu's are (`settings overlay: <row> -> <value>`), and the quick
     panel's opening and closing.
+- HDR: larp never switches Windows HDR any more. It switched it on for the game and off after (the launcher's
+  "Windows HDR for the game", on by default), which changed it for other games too, and a game that did not end
+  cleanly left it on. HDR10 output is now offered only while Windows HDR is on for the game's monitor:
+  - F10: HDR Output greyed at Off, "Turn on Windows HDR to enable" under it and what to do in its card
+    (Win+Alt+B); read again each time F10 opens. A monitor without HDR says so.
+  - Launcher: HDR10 output greyed at Off with the same note, the setup wizard's "On: HDR10" too; read again every
+    2 s, so turning Windows HDR on or off with the launcher open shows at once.
+  - With Windows HDR off the game runs in SDR and its log says why. The "Windows HDR for the game" option is gone
+    (an options.ini that has it is read as before, the line passed over).
 - Panel colour Black was kept only until the game closed: the next start showed the classic grey again.
 - The classic menus are gone: the full menu's "Menu style: classic" (the old text panel, which could not be left)
   and "In-game menu style: Classic full menu" (F10 opening the full menu). F10 opens the quick panel; Shift+F10

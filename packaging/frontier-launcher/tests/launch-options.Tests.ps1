@@ -117,7 +117,7 @@ $envNames = @(
     'LARP_CONTROLS', 'LARP_VSYNC', 'LARP_NO_TEARING', 'LARP_UNFOCUSED_FPS', 'LARP_OWNED',
     'LARP_FRAME_PACING', 'LARP_FRAME_PACING_FPS', 'LARP_FRAME_CAP', 'LARP_CORES', 'LARP_MIXED_INPUT', 'LARP_DOF',
     'LARP_RECOMP', 'LARP_TTAS_SPINFIX', 'LARP_TEXTURE_BIAS', 'LARP_HDR_SHOTS', 'LARP_FRAME_GENERATOR', 'LARP_XESS_FG', 'LARP_MFG_UNLOCKER_DLL',
-    'LARP_HDR', 'LARP_HDR_AUTO', 'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP',
+    'LARP_HDR', 'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP',
     'LARP_STREAMLINE_DIR', 'LARP_DLSS_PATH'
 ) + $runtimeKeys + $audioInputKeys
 function Read-TestRuntime(
@@ -4270,9 +4270,13 @@ try {
     }
 
     Test-Case 'launcher saves HDR on and off from the wizard and Display, then launch exports the saved choices' {
-        foreach ($name in 'Get-Choice', 'Set-ChoiceValue', 'Read-Options', 'Write-Options', 'Get-LauncherOptionValues', 'Save-Choices', 'Write-LauncherState', 'Update-HdrGroup', 'Set-GroupVisible') {
+        foreach ($name in 'Get-Choice', 'Set-ChoiceValue', 'Read-Options', 'Write-Options', 'Get-LauncherOptionValues', 'Save-Choices', 'Write-LauncherState', 'Update-HdrGroup', 'Set-GroupVisible', 'Get-WindowsHdrNote') {
             . (Get-TestFunction $launcher $name)
         }
+        # Windows HDR as these cases set it (larp-brutal: HDR10 output only while it is on).
+        $script:testWindowsHdr = 'on'
+        function Get-WindowsHdr { $script:testWindowsHdr }
+        $Theme = @{ Text = 'text'; Muted = 'muted' }
         . (Get-TestFunction (Read-ScriptAst 'tracks.ps1') 'Get-InstallOptionNames')
         function Save-Keys {}
         function Save-Env {}
@@ -4292,18 +4296,18 @@ try {
         $script:zoom = 1.0
         $choices = [ordered]@{
             _console = @{ Tag = ,@('Series X', 'x'); SelectedIndex = 0 }
-            hdr = @{ Tag = @(@('SDR', 'off'), @('HDR10', 'on')); SelectedIndex = 0 }
-            hdr_auto = @{ Tag = ,@('Leave Windows HDR', 'off'); SelectedIndex = 0 }
+            hdr = @{ Tag = @(@('SDR', 'off'), @('HDR10', 'on')); SelectedIndex = 0; Enabled = $true }
             hdr_paper_white = @{ Tag = ,@('250 nits', '250'); SelectedIndex = 0 }
             hdr_tonemap = @{ Tag = ,@('ACES', 'aces'); SelectedIndex = 0 }
             hdr_max_nits = @{ Tag = ,@('1000 nits', '1000'); SelectedIndex = 0 }
         }
         $hdrGroup = @(@{ Visible = $false })
-        $hdrOffNote = @{ Visible = $true }
+        $hdrOffNote = @{ Visible = $true; Text = ''; Height = 20; ForeColor = '' }
+        $hdrOffText = 'Turn HDR10 output on for its tone mapping and grading.'
         $script:savedLauncherOptions = (Read-Options)
         $script:presetGameRows = $false
         $script:userSupersededPreset = $false
-        $hdrEnv = @('LARP_HDR', 'LARP_HDR_AUTO', 'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP')
+        $hdrEnv = @('LARP_HDR', 'LARP_HDR_PAPER_WHITE', 'LARP_HDR_MAX_NITS', 'LARP_HDR_TONEMAP')
         try {
             $wizardClick = $launcher.Find({
                 param($node)
@@ -4319,7 +4323,6 @@ try {
             Assert-Equal 'on' (Read-Options)['hdr']
             Set-HdrEnvironment (Read-TestOptions $ini).Values
             Assert-Equal '1' $env:LARP_HDR
-            Assert-Equal '0' $env:LARP_HDR_AUTO
             Assert-Equal '250' $env:LARP_HDR_PAPER_WHITE
             Assert-Equal '1000' $env:LARP_HDR_MAX_NITS
             Assert-Equal 'aces' $env:LARP_HDR_TONEMAP
@@ -4332,6 +4335,26 @@ try {
             foreach ($name in $hdrEnv) { [Environment]::SetEnvironmentVariable($name, $null) }
             Set-HdrEnvironment (Read-TestOptions $ini).Values
             Assert-Equal $null $env:LARP_HDR
+
+            # Windows HDR off: HDR10 output greyed and off, with what to do; on again: free, as it was.
+            $choices['hdr'].SelectedIndex = 1
+            $script:testWindowsHdr = 'off'
+            Update-HdrGroup
+            Assert-Equal $false $choices['hdr'].Enabled
+            Assert-Equal 'off' (Get-Choice 'hdr')
+            Assert-Equal $true $hdrOffNote.Visible
+            Assert-Equal $true ($hdrOffNote.Text -like 'Windows HDR is off*Win+Alt+B*')
+            $script:testWindowsHdr = 'none'
+            Update-HdrGroup
+            Assert-Equal $false $choices['hdr'].Enabled
+            Assert-Equal $true ($hdrOffNote.Text -like 'This monitor cannot show HDR*')
+            $script:testWindowsHdr = 'on'
+            Update-HdrGroup
+            Assert-Equal $true $choices['hdr'].Enabled
+            Assert-Equal $hdrOffText $hdrOffNote.Text
+            $script:testWindowsHdr = ''
+            Update-HdrGroup
+            Assert-Equal $true $choices['hdr'].Enabled
 
             $env:LARP_HDR = '1'
             $runtimeDefaults = @{}

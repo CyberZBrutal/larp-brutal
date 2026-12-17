@@ -7,6 +7,29 @@ use larp_ingame_ui::{HostError, SettingId, When as Takes};
 use super::super::{Opt, State, file, menu, overlay_style_classic, saved_classic};
 use super::{apply, boot_from, fixed, kept_text, persist, upscaler_index};
 
+thread_local! {
+    /// What Windows HDR says in these tests: no note unless a test sets one.
+    pub(super) static HDR_NOTE: std::cell::Cell<Option<larp_ingame_ui::LockNote>> = const { std::cell::Cell::new(None) };
+}
+
+#[test]
+fn hdr_output_waits_for_windows_hdr_and_shows_off_meanwhile() {
+    use larp_ingame_ui::{LockNote, OverlayHost};
+    let path = scratch("windows-hdr").join("settings.ini");
+    let mut s = fresh(path);
+    assert_eq!(change(&mut s, SettingId::Hdr, 1), Ok(Takes::Start));
+    assert_eq!(super::shown(&s, SettingId::Hdr), Some(1));
+    for note in [LockNote::NEEDS_WINDOWS_HDR, LockNote::NO_HDR_MONITOR] {
+        HDR_NOTE.with(|n| n.set(Some(note)));
+        assert_eq!(super::OverlaySettings.lock_note(SettingId::Hdr), Some(note));
+        assert_eq!(super::OverlaySettings.lock_note(SettingId::HdrPeak), None);
+        assert_eq!(super::shown(&s, SettingId::Hdr), Some(0), "the game runs in SDR");
+        assert_eq!(change(&mut s, SettingId::Hdr, 0), Err(HostError::Rejected));
+    }
+    HDR_NOTE.with(|n| n.set(None));
+    assert_eq!(super::shown(&s, SettingId::Hdr), Some(1), "Windows HDR on again: the choice as it was");
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("larp-overlay-host-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
