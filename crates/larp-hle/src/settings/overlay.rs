@@ -58,7 +58,7 @@ fn link(id: SettingId) -> Link {
             picks: &["off", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9", "1"],
         },
         SettingId::RtQuality => {
-            Link::Kept { key: "rt_ultra", var: Some("LARP_RT_ULTRA"), values: &["", "crisp", "max", "auto"], takes: Takes::Start }
+            Link::Kept { key: "rt_ultra", var: Some("LARP_RT_ULTRA"), values: &["", "crisp", "max", "auto", "raw", "rr"], takes: Takes::Start }
         }
         SettingId::Hdr => Link::Kept { key: "hdr", var: Some("LARP_HDR"), values: &["", "1"], takes: Takes::Start },
         SettingId::Prompts => Link::Kept {
@@ -298,7 +298,7 @@ mod launcher {
         Some(match id {
             SettingId::DlssPreset => ("dlss_preset", &["default", "j", "k", "l", "m"]),
             SettingId::StreamlineFg => ("streamline", &["off", "on"]),
-            SettingId::RtQuality => ("rt_ultra", &["off", "crisp", "max", "auto"]),
+            SettingId::RtQuality => ("rt_ultra", &["off", "crisp", "max", "auto", "raw", "rr"]),
             SettingId::Hdr => ("hdr", &["off", "on"]),
             SettingId::Prompts => ("prompts", &["auto", "xbox", "playstation", "keys"]),
             _ => return None,
@@ -328,11 +328,16 @@ mod launcher {
     pub(super) fn value(path: &Path, key: &str) -> String {
         let text = std::fs::read_to_string(path).unwrap_or_default();
         text.lines()
-            .filter_map(|l| l.split(';').next()?.split_once('='))
-            .filter(|(k, _)| k.trim().eq_ignore_ascii_case(key))
+            .filter_map(|l| l.split([';', '#']).next()?.split_once('='))
+            .filter(|(k, _)| bare(k).eq_ignore_ascii_case(key))
             .map(|(_, v)| v.trim().to_ascii_lowercase())
             .last()
             .unwrap_or_else(|| default_of(key).to_owned())
+    }
+
+    /// A key as written: spaces and a byte order mark (PowerShell's utf8 puts one first) left out.
+    fn bare(k: &str) -> &str {
+        k.trim().trim_start_matches('\u{feff}').trim()
     }
 
     pub(super) fn index(path: &Path, key: &str, words: &[&str]) -> Option<usize> {
@@ -348,10 +353,12 @@ mod launcher {
         let mut lines: Vec<String> = text
             .lines()
             .map(|l| {
-                let is_key = l.split(';').next().and_then(|l| l.split_once('=')).is_some_and(|(k, _)| k.trim().eq_ignore_ascii_case(key));
+                let is_key = l.split([';', '#']).next().and_then(|l| l.split_once('=')).is_some_and(|(k, _)| bare(k).eq_ignore_ascii_case(key));
                 if is_key && !found {
                     found = true;
-                    format!("{key} = {word}")
+                    // The launcher writes its file with a byte order mark: kept on the first line.
+                    let bom = if l.starts_with('\u{feff}') { "\u{feff}" } else { "" };
+                    format!("{bom}{key} = {word}")
                 } else {
                     l.to_owned()
                 }
@@ -386,6 +393,14 @@ mod launcher {
             let text = std::fs::read_to_string(&path).unwrap();
             assert_eq!(text, "; header\r\ndlss_preset = j\r\nstreamline = on ; note\r\nrt_ultra = crisp\r\n");
             assert_eq!(value(&path, "rt_ultra"), "crisp");
+
+            // As the launcher writes it: a byte order mark before the first key.
+            std::fs::write(&path, "\u{feff}hdr = on\r\n# note\r\nprompts = xbox # mine\r\n").unwrap();
+            assert_eq!(value(&path, "hdr"), "on");
+            assert_eq!(value(&path, "prompts"), "xbox");
+            write(&path, "hdr", "off").unwrap();
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "\u{feff}hdr = off\r\n# note\r\nprompts = xbox # mine\r\n");
+            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }

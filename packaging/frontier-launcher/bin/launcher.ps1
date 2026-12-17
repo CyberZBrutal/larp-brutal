@@ -7193,7 +7193,8 @@ $form.Add_Shown({
 # Test hook (only while bin\launcher-drive-<its PID>.txt exists, which no package has): each line written to it is done
 # and the file emptied, so the pages can be gone through and looked at without the mouse. Lines:
 # "step <id>", "wizard" / "options" (Hide-Wizard), "tab <text>", "click <button text start>", "scroll <px>",
-# "close" (the open dialog). What was done goes to bin\launcher-drive.log.
+# "close" (the open dialog), "set <option> <value>" (picked as by hand, then saved), "get <option>" (what it
+# shows). What was done goes to bin\launcher-drive.log.
 # (Each launcher its own file, by its process id: with two open, one took the other's lines.)
 $driveFile = Join-Path $Bin "launcher-drive-$PID.txt"
 $driveTimer = New-Object System.Windows.Forms.Timer
@@ -7244,6 +7245,11 @@ $driveTimer.Add_Tick({
                     $pg = $tabs.SelectedTab; $w = $pg.ClientSize.Width
                     @($pg.Controls | Where-Object { $_.Visible -and ($_.Right - $pg.AutoScrollPosition.X) -gt $w } | ForEach-Object { "wide: $($_.GetType().Name) '$($_.Text)' x=$($_.Left) right=$($_.Right) (page $w)" })
                 }
+                'set' {
+                    $k, $v = $rest -split '\s+', 2
+                    if (-not $choices.Contains($k)) { "no option $k" } else { Set-ChoiceValue $k $v; [void](Save-Choices); "set $k = $(Get-Choice $k)" }
+                }
+                'get' { if ($choices.Contains($rest)) { "get $rest = $(Get-Choice $rest)" } else { "no option $rest" } }
                 'close' { if ($top -ne $form) { $top.Close(); "closed $($top.Text)" } else { 'no dialog' } }
                 default { "unknown $l" }
             }

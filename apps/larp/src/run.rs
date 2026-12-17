@@ -915,6 +915,8 @@ const SHEET_VARS: [(&str, &str, fn(&str) -> Option<&'static str>); 3] = [
         "crisp" => Some("crisp"),
         "max" => Some("max"),
         "auto" => Some("auto"),
+        "raw" => Some("raw"),
+        "rr" => Some("rr"),
         _ => None,
     }),
     // larp-brutal: F10 > Upscaling > DLSS Preset.

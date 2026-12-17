@@ -1534,6 +1534,7 @@ Set-FrameGenerationEnvironment $opt $gameIniPath $bin $primaryGpuName ([bool]$xe
 $fromOptions = @('LARP_DLSS_PRESET', 'LARP_FG_BACKEND', 'LARP_RT_ULTRA', 'LARP_HDR', 'LARP_PROMPTS') |
     Where-Object { (Test-Path "env:$_") -and -not $environmentOverrides.Contains($_) }
 $env:LARP_FROM_OPTIONS = ($fromOptions -join ',')
+Write-Host "F10 shares with options.ini: $(if ($fromOptions) { $fromOptions -join ', ' } else { 'nothing set from it' })"
 if ($tool) {
     $optionsCopy = Join-Path $DataRoot 'options.ini'
     if (Test-Path -LiteralPath $ini) { Copy-Item -LiteralPath $ini -Destination $optionsCopy -Force }

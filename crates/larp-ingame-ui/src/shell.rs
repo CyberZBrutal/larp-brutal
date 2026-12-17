@@ -1758,8 +1758,8 @@ mod tests {
             ),
             (
                 SettingId::RtQuality,
-                value::RT_AUTO,
-                [(Arrow::Left, 2), (Arrow::Right, 3), (Arrow::Right, 3)],
+                value::RT_RR,
+                [(Arrow::Left, 4), (Arrow::Right, 5), (Arrow::Right, 5)],
             ),
         ];
         for spec in [SPEC, SPEC_4K] {

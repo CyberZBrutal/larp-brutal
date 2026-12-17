@@ -14,6 +14,9 @@ Ported pieces name the VODKA commit they come from.
     Prompts) were locked in F10 when the game started from the launcher, so a change there did nothing. F10 now
     reads and writes them in the launcher's options.ini (a tool's run: its own copy), so both show the same and
     the next start takes F10's choice; only a variable env.ini sets stays fixed.
+    Checked both ways with the launcher: options picked there show in F10 and reach the game; F10's choices show
+    in the launcher when it is opened again and are taken at the next start.
+  - RT denoiser tuning in F10 has the launcher's Raw and RR too, so every launcher choice shows as it is.
   - DLSS Preset had nothing behind it (every change failed). It is now LARP_DLSS_PRESET at the next start:
     Default (M), J, K, L, M.
   - Each change F10 makes is logged as the full menu's are (`settings overlay: <row> -> <value>`), and the quick

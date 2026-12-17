@@ -156,7 +156,7 @@ mod tests {
     fn ray_reconstruction_is_fine_with_dlss_whatever_the_denoiser_tuning() {
         let s = clean().with(SettingId::RayReconstruction, value::ON);
         assert!(ConflictSet::detect(&s).is_empty());
-        for rt in [value::RT_STOCK, value::RT_CRISP, value::RT_MAX, value::RT_AUTO] {
+        for rt in [value::RT_STOCK, value::RT_CRISP, value::RT_MAX, value::RT_AUTO, value::RT_RAW, value::RT_RR] {
             assert!(ConflictSet::detect(&s.with(SettingId::RtQuality, rt)).is_empty());
         }
         let s = s.with(SettingId::Upscaler, 1);
