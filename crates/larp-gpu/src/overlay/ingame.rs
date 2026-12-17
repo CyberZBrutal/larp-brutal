@@ -126,6 +126,7 @@ pub fn install(host: Box<dyn OverlayHost + Send>, saved: Settings, bench: bool) 
         drained: PRESENT.head.load(Relaxed),
         warmup_until: 0.0,
         status_at: f64::NEG_INFINITY,
+        title_seen: None,
         queued: Replays::default(),
         draw: None,
         in_flight: false,
@@ -643,6 +644,8 @@ struct Ingame {
     drained: u64,
     warmup_until: f64,
     status_at: f64,
+    /// When and at what count the title's frames were last read (the perf HUD's base rate).
+    title_seen: Option<(f64, u64)>,
     queued: Replays,
     draw: Option<Draw>,
     in_flight: bool,
@@ -816,6 +819,13 @@ impl Ingame {
                 None => Generation::Off,
             }
         };
+        // The title's own frames a second where frame generation counts them (larp's and Skodar's).
+        let counted = matches!(source, Generation::Host(_, each) if each > 0) || matches!(source, Generation::Skodar { shown, .. } if shown > 1);
+        let (t, frames) = (now(), crate::dlssfg::title_frames());
+        let base_fps = match self.title_seen.replace((t, frames)) {
+            Some((t0, n0)) if counted && t > t0 && frames >= n0 => ((frames - n0) as f64 / (t - t0)) as f32,
+            _ => 0.0,
+        };
         let (fg, fg_factor, fg_name) = generation_status(source);
         let upscaler = match crate::dlss::effective_upscaler() {
             crate::dlss::DLSS => "DLSS",
@@ -841,6 +851,7 @@ impl Ingame {
             vram_total_gb,
             output_size,
             render_size,
+            base_fps,
         });
         let base = self.host.current_display_info();
         self.shell.set_display_info(DisplayInfo { width: target.width, height: target.height, hdr, ..base });

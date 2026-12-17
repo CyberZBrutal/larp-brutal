@@ -21,6 +21,10 @@ Ported pieces name the VODKA commit they come from.
     Default (M), J, K, L, M.
   - Each change F10 makes is logged as the full menu's are (`settings overlay: <row> -> <value>`), and the quick
     panel's opening and closing.
+- Perf HUD: while frame generation makes frames, the title's own frame rate beside the shown one:
+  "146 FPS (base 50) · 6.9 ms" (compact and the bar), "(base 50)" beside the big number (expanded). The
+  base is the title's frames frame generation counted each half second (larp's and Skodar's), the shown
+  rate over the factor elsewhere; nothing is added with frame generation off or paused.
 - HDR: larp never switches Windows HDR any more. It switched it on for the game and off after (the launcher's
   "Windows HDR for the game", on by default), which changed it for other games too, and a game that did not end
   cleanly left it on. HDR10 output is now offered only while Windows HDR is on for the game's monitor:

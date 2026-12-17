@@ -31,6 +31,9 @@ pub struct PerfStatus {
     /// The upscaler's output and render sizes of the last frame it upscaled; zeros where none ran.
     pub output_size: [u32; 2],
     pub render_size: [u32; 2],
+    /// The title's own frames a second while frame generation runs (larp-brutal), as the host counted them;
+    /// 0 where it did not count (the HUD takes the shown rate over the generation factor then).
+    pub base_fps: f32,
 }
 
 impl Default for PerfStatus {
@@ -47,11 +50,21 @@ impl Default for PerfStatus {
             vram_total_gb: 0.0,
             output_size: [0; 2],
             render_size: [0; 2],
+            base_fps: 0.0,
         }
     }
 }
 
 impl PerfStatus {
+    /// The title's own frame rate beside `shown_fps` (the frames a second on screen, generated ones
+    /// included), while frame generation makes frames; `None` otherwise.
+    pub fn base_fps(&self, shown_fps: f32) -> Option<f32> {
+        if self.fg != FgHealth::Active || self.fg_factor <= 1 || !(shown_fps > 0.0) {
+            return None;
+        }
+        Some(if self.base_fps > 0.0 { self.base_fps } else { shown_fps / f32::from(self.fg_factor) })
+    }
+
     pub fn vram_fraction(&self) -> f32 {
         if self.vram_total_gb > 0.0 {
             (self.vram_used_gb / self.vram_total_gb).clamp(0.0, 1.0)
@@ -187,6 +200,18 @@ impl Telemetry {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_base_rate_shows_only_while_frames_are_generated() {
+        use super::{FgHealth, PerfStatus};
+        let on = PerfStatus { fg: FgHealth::Active, fg_factor: 3, ..PerfStatus::default() };
+        assert_eq!(on.base_fps(120.0), Some(40.0), "not counted: the shown rate over the factor");
+        assert_eq!(PerfStatus { base_fps: 38.5, ..on }.base_fps(120.0), Some(38.5), "counted by the host");
+        assert_eq!(on.base_fps(0.0), None);
+        assert_eq!(PerfStatus::default().base_fps(120.0), None, "no frame generation");
+        assert_eq!(PerfStatus { fg: FgHealth::Paused, ..on }.base_fps(120.0), None);
+        assert_eq!(PerfStatus { fg_factor: 1, ..on }.base_fps(120.0), None);
+    }
+
     use super::*;
 
     fn sample(ms: f32) -> FrameSample {

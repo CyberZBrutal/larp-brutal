@@ -148,6 +148,7 @@ pub fn perf_status() -> PerfStatus {
         vram_total_gb: 31.4,
         output_size: [3840, 2160],
         render_size: [1920, 1080],
+        base_fps: 0.0,
     }
 }
 

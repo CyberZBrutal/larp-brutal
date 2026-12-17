@@ -473,7 +473,7 @@ fn rate_badge(p: &mut Painter, v: &View, right: f32, baseline: f32) -> f32 {
         edge = pill.x - 8.0;
     }
     p.text_right(
-        rate_line(&v.stats).as_str(),
+        rate_line(v).as_str(),
         edge,
         baseline,
         ty::CAPTION,
@@ -1094,14 +1094,16 @@ fn draw_chips(p: &mut Painter, c: &Chips, x: f32, y: f32) {
     }
 }
 
-fn rate_line(stats: &PerfStats) -> Line<40> {
+/// "122 FPS (base 41) · 8.2 ms": the frames a second on screen, and beside them, while frame generation
+/// makes frames, the title's own (larp-brutal).
+fn rate_line(v: &View) -> Line<48> {
+    let stats = &v.stats;
     if stats.samples == 0 {
-        Line::format(format_args!("-- FPS · -- ms"))
-    } else {
-        Line::format(format_args!(
-            "{:.0} FPS · {:.1} ms",
-            stats.fps, stats.frame_ms
-        ))
+        return Line::format(format_args!("-- FPS · -- ms"));
+    }
+    match v.status.base_fps(stats.fps) {
+        Some(base) => Line::format(format_args!("{:.0} FPS (base {:.0}) · {:.1} ms", stats.fps, base, stats.frame_ms)),
+        None => Line::format(format_args!("{:.0} FPS · {:.1} ms", stats.fps, stats.frame_ms)),
     }
 }
 
@@ -1117,7 +1119,7 @@ fn health_color(fps: f32) -> Rgba {
 
 fn hud_frames(p: &mut Painter, v: &View) -> (Rect, Rect) {
     let drop = (1.0 - v.hud_vis) * -14.0 * v.motion();
-    let rate = rate_line(&v.stats);
+    let rate = rate_line(v);
     let rate_w = p.measure(rate.as_str(), ty::LABEL, true);
     let cw = chips_width(p, &chips(&v.status));
     let compact_w = 18.0 + 8.0 + 10.0 + rate_w + if cw > 0.0 { 16.0 + cw } else { 0.0 } + 12.0;
@@ -1163,7 +1165,7 @@ fn hud_at_size(p: &mut Painter, v: &View) {
     let vis = v.hud_vis;
     let morph = v.hud_morph.clamp(0.0, 1.0);
     let c = chips(&v.status);
-    let rate = rate_line(&v.stats);
+    let rate = rate_line(v);
     let (compact, expanded) = hud_frames(p, v);
     let r = lerp_rect(compact, expanded, morph);
     let radius = lerp(HUD_COMPACT_H * 0.5, vd::RADIUS_L, morph);
@@ -1234,7 +1236,7 @@ fn expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
         vd::TEXT_PRIMARY,
         true,
     );
-    p.text(
+    let uw = p.text(
         "FPS",
         x + fw + 6.0,
         r.y + 44.0,
@@ -1242,6 +1244,13 @@ fn expanded_hud(p: &mut Painter, v: &View, r: Rect, c: &Chips) {
         vd::TEXT_SECONDARY,
         false,
     );
+    // larp-brutal: the title's own frame rate beside it while frame generation makes frames.
+    if s.samples > 0
+        && let Some(base) = v.status.base_fps(s.fps)
+    {
+        let line: Line<24> = Line::format(format_args!("(base {base:.0})"));
+        p.text(line.as_str(), x + fw + 6.0 + uw + 8.0, r.y + 44.0, ty::LABEL, vd::TEXT_SECONDARY, true);
+    }
     let ms: Line<16> = Line::format(format_args!("{:.1} ms", s.frame_ms));
     p.text_right(
         ms.as_str(),
